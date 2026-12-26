@@ -6,8 +6,8 @@ AustraliaCash Mobile is the Android and iOS self-custody wallet for the Australi
 
 ## Implemented foundation
 
-- 12-word BIP39 wallet creation and BIP39 phrase recovery.
-- Secure phrase storage through iOS Keychain / Android Keystore using `react-native-keychain`.
+- 12-word BIP39 wallet creation and phrase recovery, including optional BIP39 passphrases.
+- Secure BIP39 phrase and optional passphrase storage through iOS Keychain / Android Keystore using `react-native-keychain`; passphrases must also be backed up separately.
 - Core dev4-compatible BIP32 descriptor paths and AUS address derivation for legacy, wrapped SegWit, native SegWit and Taproot.
 - AUS Base58 and Bech32/Bech32m address validation.
 - AUS Electrum JSON-RPC over a WSS gateway, including script-hash balance/history/UTXOs, fee estimates, raw transaction retrieval, broadcast and genesis-chain verification.
