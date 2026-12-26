@@ -69,10 +69,15 @@ export class ElectrumWebSocketBackend implements WalletBackend {
       }
       this.socket = socket;
       let settled = false;
+      const connectTimeout = setTimeout(
+        () => finish(new Error('Timed out connecting to AUS Electrum gateway')),
+        this.requestTimeoutMs,
+      );
 
       const finish = (error?: Error) => {
         if (settled) return;
         settled = true;
+        clearTimeout(connectTimeout);
         this.connectPromise = null;
         if (error) reject(error);
         else resolve();
@@ -234,7 +239,7 @@ export class ElectrumWebSocketBackend implements WalletBackend {
 
       this.pending.set(id, {resolve, reject, timeout});
       try {
-        socket.send(JSON.stringify({jsonrpc: '2.0', id, method, params}));
+        socket.send(JSON.stringify({id, method, params}));
       } catch (error) {
         clearTimeout(timeout);
         this.pending.delete(id);
