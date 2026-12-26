@@ -13,6 +13,8 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 
 import {ElectrumWebSocketBackend} from '../../backend/ElectrumWebSocketBackend';
+import {CoreApiBackend} from '../../backend/CoreApiBackend';
+import type {WalletBackend} from '../../backend/WalletBackend';
 import {AUSTRALIACASH_GENESIS_HASH} from '../../utils/australiacash';
 import {AustraliaCashWalletService, WalletSummary} from '../../wallet/WalletService';
 import {
@@ -28,10 +30,15 @@ import {
 import {getItem, setItem} from '../../utils/keychain';
 
 type NetworkName = 'mainnet' | 'testnet';
+type ProviderName = 'electrum' | 'core-api';
 type ScreenMode = 'loading' | 'welcome' | 'backup' | 'restore' | 'wallet';
 
 const NETWORK_KEY = 'AUS_SELECTED_NETWORK';
-const endpointKey = (network: NetworkName) => `AUS_${network}_ELECTRUM_WSS`;
+const providerKey = (network: NetworkName) => `AUS_${network}_BACKEND_PROVIDER`;
+const endpointKey = (network: NetworkName, provider: ProviderName) =>
+  provider === 'electrum'
+    ? `AUS_${network}_ELECTRUM_WSS`
+    : `AUS_${network}_CORE_API_URL`;
 
 const formatAUS = (satoshis: number): string =>
   (satoshis / 100000000).toFixed(8);
@@ -56,6 +63,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [mode, setMode] = useState<ScreenMode>('loading');
   const [network, setNetwork] = useState<NetworkName>('testnet');
   const [endpoint, setEndpoint] = useState('');
+  const [provider, setProvider] = useState<ProviderName>('electrum');
+  const [apiToken, setApiToken] = useState('');
   const [phrase, setPhrase] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
   const [address, setAddress] = useState('');
@@ -65,8 +74,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [serverVersion, setServerVersion] = useState('');
   const [sendAddress, setSendAddress] = useState('');
   const [sendAmount, setSendAmount] = useState('');
-  const [backend, setBackend] = useState<ElectrumWebSocketBackend | null>(null);
-  const backendRef = useRef<ElectrumWebSocketBackend | null>(null);
+  const [backend, setBackend] = useState<WalletBackend | null>(null);
+  const backendRef = useRef<WalletBackend | null>(null);
   const [walletService, setWalletService] = useState<AustraliaCashWalletService | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -84,22 +93,34 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const connectBackend = useCallback(async (
     url = endpoint,
     selectedNetwork = network,
+    selectedProvider = provider,
+    token = apiToken,
   ) => {
     if (!url.trim()) {
-      setError('Enter a WSS Electrum gateway URL first');
+      setError(selectedProvider === 'electrum'
+        ? 'Enter a WSS Electrum gateway URL first'
+        : 'Enter the HTTPS AustraliaCash API URL first');
       return;
     }
     setBusy(true);
     setError('');
-    backendRef.current?.close();
+    backendRef.current?.close?.();
     backendRef.current = null;
     setBackend(null);
     setWalletService(null);
-    let nextBackend: ElectrumWebSocketBackend | null = null;
+    let nextBackend: WalletBackend | null = null;
+    let versionLabel = selectedProvider === 'core-api' ? 'Core API' : '';
     try {
-      nextBackend = new ElectrumWebSocketBackend(url.trim(), selectedNetwork);
-      await nextBackend.connect();
-      const version = await nextBackend.getServerVersion();
+      if (selectedProvider === 'electrum') {
+        const electrum = new ElectrumWebSocketBackend(url.trim(), selectedNetwork);
+        nextBackend = electrum;
+        await electrum.connect();
+        const version = await electrum.getServerVersion();
+        versionLabel = Array.isArray(version) ? String(version[0]) : 'Electrum compatible';
+      } else {
+        nextBackend = new CoreApiBackend(url.trim(), selectedNetwork, token);
+      }
+
       const genesisHash = await nextBackend.getGenesisHash();
       const expectedGenesisHash = AUSTRALIACASH_GENESIS_HASH[selectedNetwork];
       if (!expectedGenesisHash || genesisHash !== expectedGenesisHash) {
@@ -112,22 +133,24 @@ const AustraliaCashWalletScreen: React.FC = () => {
         'bech32',
       );
       await loadSummary(service);
-      await setItem(endpointKey(selectedNetwork), url.trim());
+      await setItem(endpointKey(selectedNetwork, selectedProvider), url.trim());
+      await setItem(providerKey(selectedNetwork), selectedProvider);
       backendRef.current = nextBackend;
       setBackend(nextBackend);
       setWalletService(service);
       setEndpoint(url.trim());
-      setServerVersion(Array.isArray(version) ? String(version[0]) : 'Electrum compatible');
+      setProvider(selectedProvider);
+      setServerVersion(versionLabel);
       setTipHeight(tip);
       setStatus('Connected');
     } catch (e) {
-      nextBackend?.close();
+      nextBackend?.close?.();
       setError(e instanceof Error ? e.message : String(e));
       setStatus('Connection failed');
     } finally {
       setBusy(false);
     }
-  }, [endpoint, network, loadSummary]);
+  }, [endpoint, network, provider, apiToken, loadSummary]);
 
   const refreshWallet = useCallback(async () => {
     if (!walletService || !backend) return;
@@ -157,12 +180,15 @@ const AustraliaCashWalletScreen: React.FC = () => {
           savedNetwork === 'mainnet'
             ? savedNetwork
             : 'testnet';
-        const savedEndpoint = await getItem(endpointKey(selectedNetwork));
+        const savedProvider = (await getItem(providerKey(selectedNetwork))) === 'core-api' ? 'core-api' : 'electrum';
+        const savedEndpoint = await getItem(endpointKey(selectedNetwork, savedProvider));
         const hasWallet = await hasStoredWalletMnemonic();
 
         if (!active) return;
         setNetwork(selectedNetwork);
+        setProvider(savedProvider);
         setEndpoint(savedEndpoint || '');
+        setApiToken('');
 
         if (!hasWallet) {
           setMode('welcome');
@@ -195,7 +221,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     initialize();
     return () => {
       active = false;
-      backendRef.current?.close();
+      backendRef.current?.close?.();
       backendRef.current = null;
     };
   }, []);
@@ -246,7 +272,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
   };
 
   const changeNetwork = async (nextNetwork: NetworkName) => {
-    backendRef.current?.close();
+    backendRef.current?.close?.();
     backendRef.current = null;
     setBackend(null);
     setWalletService(null);
@@ -257,12 +283,30 @@ const AustraliaCashWalletScreen: React.FC = () => {
     setNetwork(nextNetwork);
     setStatus('No blockchain backend connected');
     await setItem(NETWORK_KEY, nextNetwork);
-    const savedEndpoint = await getItem(endpointKey(nextNetwork));
+    const savedProviderValue = await getItem(providerKey(nextNetwork));
+    const savedProvider: ProviderName = savedProviderValue === 'core-api' ? 'core-api' : 'electrum';
+    setProvider(savedProvider);
+    setApiToken('');
+    const savedEndpoint = await getItem(endpointKey(nextNetwork, savedProvider));
     setEndpoint(savedEndpoint || '');
     if (mode === 'wallet') {
       const firstAddress = await deriveStoredWalletAddress(nextNetwork, 'bech32', false, 0);
       setAddress(firstAddress.address);
     }
+  };
+
+  const changeProvider = async (nextProvider: ProviderName) => {
+    backendRef.current?.close?.();
+    backendRef.current = null;
+    setBackend(null);
+    setWalletService(null);
+    setProvider(nextProvider);
+    setApiToken('');
+    setServerVersion('');
+    setTipHeight(null);
+    setStatus('No blockchain backend connected');
+    const savedEndpoint = await getItem(endpointKey(network, nextProvider));
+    setEndpoint(savedEndpoint || '');
   };
 
   const newReceiveAddress = async () => {
@@ -466,18 +510,40 @@ const AustraliaCashWalletScreen: React.FC = () => {
 
           <View style={styles.panel}>
             <Text style={styles.heading}>Blockchain connection</Text>
-            <Text style={styles.body}>Connect to an AUS Electrum-compatible WSS gateway. A standard Electrum TCP/TLS server is not a WebSocket endpoint.</Text>
+            <Text style={styles.body}>Choose either an AUS Electrum-compatible WSS gateway or an authenticated HTTPS Core API gateway. Core RPC credentials must never be entered here.</Text>
+            <View style={styles.networkButtons}>
+              {(['electrum', 'core-api'] as ProviderName[]).map(item => (
+                <TouchableOpacity
+                  key={item}
+                  onPress={() => changeProvider(item)}
+                  style={[styles.networkButton, provider === item && styles.networkButtonSelected]}>
+                  <Text style={styles.networkButtonText}>{item === 'electrum' ? 'Electrum WSS' : 'Core API'}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <TextInput
               value={endpoint}
               onChangeText={setEndpoint}
-              placeholder="wss://your-aus-electrum-gateway"
+              placeholder={provider === 'electrum' ? 'wss://your-aus-electrum-gateway' : 'https://api.your-domain'}
               placeholderTextColor="#7f8792"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
               style={styles.input}
             />
-            {renderButton(walletService ? 'Reconnect gateway' : 'Connect gateway', () => connectBackend(endpoint, network))}
+            {provider === 'core-api' ? (
+              <TextInput
+                value={apiToken}
+                onChangeText={setApiToken}
+                placeholder="Short-lived API bearer token"
+                placeholderTextColor="#7f8792"
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                style={styles.input}
+              />
+            ) : null}
+            {renderButton(walletService ? 'Reconnect backend' : 'Connect backend', () => connectBackend(endpoint, network, provider, apiToken), provider === 'core-api' && !apiToken.trim())}
             <Text style={styles.muted}>{status}{tipHeight !== null ? ` · Height ${tipHeight}` : ''}{serverVersion ? ` · ${serverVersion}` : ''}</Text>
           </View>
 
