@@ -4,7 +4,7 @@ import {base58_to_binary} from 'base58-js';
 import {bech32, bech32m} from 'bech32';
 import * as bitcoin from 'bitcoinjs-lib';
 
-const sha256 = (payload: Uint8Array) => bitcoin.crypto.sha256(payload);
+const sha256 = (payload: Uint8Array) => bitcoin.crypto.sha256(Buffer.from(payload));
 
 export enum Network {
   mainnet = 'mainnet',
