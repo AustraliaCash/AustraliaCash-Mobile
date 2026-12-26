@@ -9,22 +9,22 @@ const TEST_MNEMONIC =
 describe('AustraliaCash descriptor derivation', () => {
   it('uses Core dev4 mainnet descriptor paths', () => {
     expect(getAustraliaCashDerivationPath('mainnet', 'legacy')).toBe(
-      "m/44'/0'/0'/0'/0/0",
+      "m/44'/0'/0'/0/0",
     );
     expect(getAustraliaCashDerivationPath('mainnet', 'bech32', true, 7)).toBe(
-      "m/84'/0'/0'/0'/1/7",
+      "m/84'/0'/0'/1/7",
     );
     expect(getAustraliaCashDerivationPath('mainnet', 'bech32m', false, 2)).toBe(
-      "m/86'/0'/0'/0'/0/2",
+      "m/86'/0'/0'/0/2",
     );
   });
 
   it('uses Core dev4 test-chain coin type and receive/change branches', () => {
     expect(getAustraliaCashDerivationPath('testnet', 'legacy')).toBe(
-      "m/44'/1'/0'/0'/0/0",
+      "m/44'/1'/0'/0/0",
     );
     expect(getAustraliaCashDerivationPath('regtest', 'p2sh-segwit', true, 3)).toBe(
-      "m/49'/1'/0'/0'/1/3",
+      "m/49'/1'/0'/1/3",
     );
   });
 
