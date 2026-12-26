@@ -1,14 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <uses-feature
-    android:name="android.hardware.camera"
-    android:required="true" />
-  <uses-feature
-    android:name="android.hardware.nfc"
-    android:required="false" />
   <uses-permission android:name="android.permission.INTERNET" />
-  <uses-permission
-    android:name="android.permission.CAMERA"
-    android:required="true" />
 
   <application
     android:name=".MainApplication"
@@ -28,23 +19,6 @@
       android:exported="true"
       android:screenOrientation="portrait"
       android:theme="@style/BootTheme">
-      <intent-filter>
-        <action android:name="android.intent.action.VIEW" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="australiacash" />
-        <data android:scheme="aus" />
-      </intent-filter>
-      <intent-filter>
-        <action android:name="android.nfc.action.NDEF_DISCOVERED" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <data
-          android:scheme="australiacash"
-          android:pathPattern=".*" />
-        <data
-          android:scheme="aus"
-          android:pathPattern=".*" />
-      </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
