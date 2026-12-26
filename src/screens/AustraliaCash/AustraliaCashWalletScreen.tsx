@@ -426,7 +426,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
             (async () => {
               setBusy(true);
               try {
-                backendRef.current?.close();
+                backendRef.current?.close?.();
                 backendRef.current = null;
                 setBackend(null);
                 setWalletService(null);
