@@ -31,6 +31,14 @@ export class CoreApiBackend implements WalletBackend {
     }
   }
 
+  async getGenesisHash(): Promise<string> {
+    const result = await this.get<{hash: string}>('/v1/chain/genesis');
+    if (typeof result.hash !== 'string' || !/^[0-9a-f]{64}$/i.test(result.hash)) {
+      throw new Error('AustraliaCash API returned an invalid genesis hash');
+    }
+    return result.hash.toLowerCase();
+  }
+
   async getTipHeight(): Promise<number> {
     const result = await this.get<{height: number}>('/v1/chain/tip');
     return this.integer(result.height, 'tip height');
