@@ -86,7 +86,7 @@ export async function buildAndSignTransaction(args: {
   }
   if (!utxos.length) throw new Error('No spendable UTXOs supplied');
   if (!recipients.length) throw new Error('At least one recipient is required');
-  if (!Number.isFinite(feeRateSatsPerVbyte) || feeRateSatsPerVbyte <= 0 || feeRateSatsPerVbyte > 1000) {
+  if (!Number.isFinite(feeRateSatsPerVbyte) || feeRateSatsPerVbyte <= 0 || feeRateSatsPerVbyte > 100) {
     throw new Error('Invalid transaction fee rate');
   }
   if (!Number.isSafeInteger(changeAddressIndex) || changeAddressIndex < 0) {
