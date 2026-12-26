@@ -102,6 +102,16 @@ export class ElectrumWebSocketBackend implements WalletBackend {
     return this.request('server.version', ['AustraliaCash-Mobile', '1.4']);
   }
 
+  async getGenesisHash(): Promise<string> {
+    const header = await this.request('blockchain.block.header', [0]);
+    if (typeof header !== 'string' || !/^(?:[0-9a-f]{2}){80}$/i.test(header)) {
+      throw new Error('Electrum returned an invalid genesis block header');
+    }
+    const firstHash = bitcoin.crypto.sha256(Buffer.from(header, 'hex'));
+    const secondHash = bitcoin.crypto.sha256(firstHash);
+    return Buffer.from(secondHash).reverse().toString('hex');
+  }
+
   async getTipHeight(): Promise<number> {
     const header = await this.request('blockchain.headers.subscribe', []);
     if (!header || !Number.isSafeInteger(header.height)) {
