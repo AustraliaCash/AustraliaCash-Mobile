@@ -2,9 +2,9 @@
 // Network prefixes are sourced from AustraliaCash-Core src/kernel/chainparams.cpp.
 import {base58_to_binary} from 'base58-js';
 import {bech32, bech32m} from 'bech32';
-import {createHash} from 'sha256-uint8array';
+import * as bitcoin from 'bitcoinjs-lib';
 
-const sha256 = (payload: Uint8Array) => createHash().update(payload).digest();
+const sha256 = (payload: Uint8Array) => bitcoin.crypto.sha256(payload);
 
 export enum Network {
   mainnet = 'mainnet',
@@ -84,10 +84,10 @@ const getAddressInfo = (address: string): AddressInfo => {
 
   const normalized = address.toLowerCase();
   if (normalized.startsWith('aus1') || normalized.startsWith('taus1') || normalized.startsWith('raus1')) {
-    if (address !== normalized || address.length < 14 || address.length > 90) {
+    if ((address !== normalized && address !== address.toUpperCase()) || address.length < 14 || address.length > 90) {
       throw new Error('Invalid address');
     }
-    return parseWitnessAddress(address);
+    return parseWitnessAddress(normalized);
   }
 
   let decoded: Uint8Array;
@@ -119,7 +119,7 @@ const getAddressInfo = (address: string): AddressInfo => {
     return {bech32: false, network: Network.mainnet, address, type: AddressType.p2sh};
   }
   if (version === 5) {
-    return {bech32: false, network: Network.testnet, address, type: AddressType.p2sh};
+    return {bech32: false, network: 'ambiguous', address, type: AddressType.p2sh};
   }
   throw new Error('Invalid address');
 };
@@ -129,9 +129,11 @@ const validate = (address: string, network?: Network): boolean => {
     const info = getAddressInfo(address);
     if (!network) return true;
 
-    // Prefix 23 is shared by AUS mainnet and testnet P2PKH.
+    // P2PKH prefix 23 is shared by all networks. P2SH prefix 5 is shared
+    // by testnet and regtest; Base58 alone cannot disambiguate either pair.
     if (info.network === 'ambiguous') {
-      return network === Network.mainnet || network === Network.testnet;
+      if (info.type === AddressType.p2pkh) return true;
+      return network === Network.testnet || network === Network.regtest;
     }
     return info.network === network;
   } catch {
