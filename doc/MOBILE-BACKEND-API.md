@@ -31,6 +31,7 @@ The `CoreApiBackend` expects an HTTPS service with bearer-token authentication. 
 
 | Method | Path | Expected response |
 |---|---|---|
+| GET | `/v1/chain/genesis` | `{ "hash": 64-character genesis block hash }` |
 | GET | `/v1/chain/tip` | `{ "height": number }` |
 | GET | `/v1/address/{address}/balance` | `{ "confirmed": sats, "unconfirmed": sats }` |
 | GET | `/v1/address/{address}/history` | `{ "transactions": [{ "txid", "height", "confirmations", "value?", "fee?", "timestamp?" }] }` |
