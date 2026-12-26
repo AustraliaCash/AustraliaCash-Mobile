@@ -48,7 +48,7 @@ export async function restoreWalletMnemonic(mnemonicInput: string): Promise<void
   await storeWalletMnemonic(mnemonic);
 }
 
-export async function storeWalletMnemonic(mnemonicInput: string): Promise<void> {
+async function storeWalletMnemonic(mnemonicInput: string): Promise<void> {
   const mnemonic = normalizeMnemonic(mnemonicInput);
   if (!bip39.validateMnemonic(mnemonic)) {
     throw new Error('Invalid BIP39 recovery phrase or checksum');
