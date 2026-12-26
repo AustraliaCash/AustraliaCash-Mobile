@@ -17,6 +17,7 @@ import {AustraliaCashWalletService, WalletSummary} from '../../wallet/WalletServ
 import {
   completeWalletSetup,
   createWalletMnemonic,
+  deleteStoredWallet,
   getStoredWalletMnemonic,
   hasCompletedWalletSetup,
   hasStoredWalletMnemonic,
@@ -320,6 +321,41 @@ const AustraliaCashWalletScreen: React.FC = () => {
     }
   };
 
+  const deleteWallet = () => {
+    Alert.alert(
+      'Delete this wallet?',
+      'This removes the recovery phrase from this device. Continue only if you have safely backed it up and can restore it.',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Delete wallet',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setBusy(true);
+              try {
+                backendRef.current?.close();
+                backendRef.current = null;
+                setBackend(null);
+                setWalletService(null);
+                await deleteStoredWallet();
+                setAddress('');
+                setBalance({confirmed: 0, unconfirmed: 0});
+                setHistory([]);
+                setTipHeight(null);
+                setMode('welcome');
+              } catch (e) {
+                setError(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
   const copyAddress = () => {
     if (address) {
       Clipboard.setString(address);
@@ -476,6 +512,9 @@ const AustraliaCashWalletScreen: React.FC = () => {
               </View>
             ))}
           </View>
+          <TouchableOpacity onPress={deleteWallet} style={styles.secondaryButton}>
+            <Text style={[styles.secondaryButtonText, {color: '#ff8a80'}]}>Delete wallet from this device</Text>
+          </TouchableOpacity>
         </>
       )}
 
