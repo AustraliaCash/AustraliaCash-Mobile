@@ -89,6 +89,10 @@ const AustraliaCashWalletScreen: React.FC = () => {
     }
     setBusy(true);
     setError('');
+    backendRef.current?.close();
+    backendRef.current = null;
+    setBackend(null);
+    setWalletService(null);
     let nextBackend: ElectrumWebSocketBackend | null = null;
     try {
       nextBackend = new ElectrumWebSocketBackend(url.trim(), selectedNetwork);
