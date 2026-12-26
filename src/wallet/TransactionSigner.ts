@@ -267,7 +267,9 @@ export async function buildAndSignTransaction(args: {
     psbt.signInput(index, masterKey.derivePath(path));
   }
 
-  if (!psbt.validateSignaturesOfAllInputs(ecc.verify)) {
+  if (!psbt.validateSignaturesOfAllInputs((publicKey, messageHash, signature) =>
+    ecc.verify(messageHash, publicKey, signature),
+  )) {
     throw new Error('One or more transaction signatures failed verification');
   }
   psbt.finalizeAllInputs();
