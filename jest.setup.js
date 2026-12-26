@@ -84,15 +84,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
-// Mock react-native-nitro-lndltc
-jest.mock('react-native-nitro-lndltc', () => ({
-  default: {
-    start: jest.fn(),
-    stop: jest.fn(),
-    sendCommand: jest.fn(),
-  },
-}));
-
 // Mock NetInfo
 jest.mock('@react-native-community/netinfo', () => ({
   fetch: jest.fn(() => Promise.resolve({isConnected: true})),
