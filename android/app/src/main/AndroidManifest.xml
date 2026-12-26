@@ -32,17 +32,17 @@
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="litecoin" />
-        <data android:scheme="nexus" />
+        <data android:scheme="australiacash" />
+        <data android:scheme="aus" />
       </intent-filter>
       <intent-filter>
         <action android:name="android.nfc.action.NDEF_DISCOVERED" />
         <category android:name="android.intent.category.DEFAULT" />
         <data
-          android:scheme="litecoin"
+          android:scheme="australiacash"
           android:pathPattern=".*" />
         <data
-          android:scheme="nexus"
+          android:scheme="aus"
           android:pathPattern=".*" />
       </intent-filter>
       <intent-filter>
