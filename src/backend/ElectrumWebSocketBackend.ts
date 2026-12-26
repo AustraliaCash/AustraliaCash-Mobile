@@ -59,7 +59,14 @@ export class ElectrumWebSocketBackend implements WalletBackend {
     if (this.connectPromise) return this.connectPromise;
 
     this.connectPromise = new Promise<void>((resolve, reject) => {
-      const socket = new WebSocket(this.url);
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(this.url);
+      } catch (error) {
+        this.connectPromise = null;
+        reject(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
       this.socket = socket;
       let settled = false;
 
