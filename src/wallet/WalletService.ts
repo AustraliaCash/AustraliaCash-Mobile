@@ -171,8 +171,11 @@ export class AustraliaCashWalletService {
   ): Promise<WalletAddressRecord[]> {
     const records: WalletAddressRecord[] = [];
     let gap = 0;
+    const allocatedIndex = this.readIndex(await getItem(this.indexKey(internal)));
 
-    for (let index = 0; gap < this.gapLimit && index < 10000; index++) {
+    // Always scan through every address index explicitly allocated by the app,
+    // then continue for a full gap limit to discover external wallet activity.
+    for (let index = 0; (gap < this.gapLimit || index < allocatedIndex) && index < 10000; index++) {
       const address = deriveAustraliaCashAddress(
         masterKey,
         this.network,
