@@ -31,13 +31,19 @@ export async function createWalletMnemonic(bip39Passphrase = ''): Promise<string
   const entropy = Crypto.randomBytes(16);
   const mnemonic = bip39.entropyToMnemonic(Buffer.from(entropy).toString('hex'));
   await storeWalletMnemonic(mnemonic);
-  await storeWalletPassphrase(bip39Passphrase);
+  try {
+    await storeWalletPassphrase(bip39Passphrase);
+  } catch (error) {
+    await resetItem(AUS_MNEMONIC_KEY);
+    throw error;
+  }
   return mnemonic;
 }
 
 /**
- * Restore a wallet from a user-entered BIP39 phrase. A BIP39 passphrase is
- * intentionally not persisted; users must retain it independently.
+ * Restore a wallet from a user-entered BIP39 phrase. The optional passphrase
+ * is stored in the device Keychain/Keystore alongside the mnemonic; users must
+ * still record it separately for recovery on another device.
  */
 export async function restoreWalletMnemonic(mnemonicInput: string, bip39Passphrase = ''): Promise<void> {
   if (await getItem(AUS_MNEMONIC_KEY)) {
@@ -48,7 +54,12 @@ export async function restoreWalletMnemonic(mnemonicInput: string, bip39Passphra
     throw new Error('Invalid BIP39 recovery phrase or checksum');
   }
   await storeWalletMnemonic(mnemonic);
-  await storeWalletPassphrase(bip39Passphrase);
+  try {
+    await storeWalletPassphrase(bip39Passphrase);
+  } catch (error) {
+    await resetItem(AUS_MNEMONIC_KEY);
+    throw error;
+  }
 }
 
 async function storeWalletMnemonic(mnemonicInput: string): Promise<void> {
