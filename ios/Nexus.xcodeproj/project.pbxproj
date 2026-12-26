@@ -11,7 +11,6 @@
 		1B15493B2CFFB7FC00CC5912 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 1B15493A2CFFB7FC00CC5912 /* LaunchScreen.storyboard */; };
 		1B41065C2FAC04A100DD231D /* nexus-liquid-icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 1B41065B2FAC04A100DD231D /* nexus-liquid-icon.icon */; };
 		1B50CFF22DF9D4FB00494F5C /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B50CFF12DF9D4FB00494F5C /* AppDelegate.swift */; };
-		1B772B682CF8102B009C0FB4 /* liblnd.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B772B672CF8102B009C0FB4 /* liblnd.a */; };
 		1B772B6A2CF81E57009C0FB4 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B772B692CF81E4E009C0FB4 /* libresolv.tbd */; };
 		1BA2A1362DFFD06700B69460 /* APNSTokenModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 1BA2A1342DFFD06700B69460 /* APNSTokenModule.m */; };
 		1BA2A1372DFFD06700B69460 /* APNSTokenModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BA2A1352DFFD06700B69460 /* APNSTokenModule.swift */; };
@@ -58,7 +57,6 @@
 		1B41065B2FAC04A100DD231D /* nexus-liquid-icon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "nexus-liquid-icon.icon"; sourceTree = "<group>"; };
 		1B44BEF52CA0F9CB0043B966 /* OpenSSL.xcframework */ = {isa = PBXFileReference; expectedSignature = "AppleDeveloperProgram:67RAULRX93:Marcin Krzyzanowski"; lastKnownFileType = wrapper.xcframework; name = OpenSSL.xcframework; path = "Pods/OpenSSL-Universal/Frameworks/OpenSSL.xcframework"; sourceTree = "<group>"; };
 		1B50CFF12DF9D4FB00494F5C /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
-		1B772B672CF8102B009C0FB4 /* liblnd.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = liblnd.a; sourceTree = "<group>"; };
 		1B772B692CF81E4E009C0FB4 /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
 		1BA2A1342DFFD06700B69460 /* APNSTokenModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = APNSTokenModule.m; sourceTree = "<group>"; };
 		1BA2A1352DFFD06700B69460 /* APNSTokenModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APNSTokenModule.swift; sourceTree = "<group>"; };
@@ -86,7 +84,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1B772B682CF8102B009C0FB4 /* liblnd.a in Frameworks */,
 				1BBB01C42BF5022900EDCA9B /* SwiftProtobufPluginLibrary in Frameworks */,
 				1B772B6A2CF81E57009C0FB4 /* libresolv.tbd in Frameworks */,
 				1BBB01C22BF5022900EDCA9B /* SwiftProtobuf in Frameworks */,
@@ -104,7 +101,6 @@
 				1B50CFF12DF9D4FB00494F5C /* AppDelegate.swift */,
 				1BA2A1342DFFD06700B69460 /* APNSTokenModule.m */,
 				1BA2A1352DFFD06700B69460 /* APNSTokenModule.swift */,
-				1B772B672CF8102B009C0FB4 /* liblnd.a */,
 				1B1549572CFFB8A100CC5912 /* nexus-Bridging-Header.h */,
 				1BC3AB132CD547B00024FD9C /* nexus.entitlements */,
 				1B1549382CFFB7F200CC5912 /* Images.xcassets */,
