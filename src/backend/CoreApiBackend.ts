@@ -50,7 +50,7 @@ export class CoreApiBackend implements WalletBackend {
     );
     return {
       confirmed: this.integer(result.confirmed, 'confirmed balance'),
-      unconfirmed: this.integer(result.unconfirmed, 'unconfirmed balance'),
+      unconfirmed: this.integer(result.unconfirmed, 'unconfirmed balance', true),
     };
   }
 
@@ -141,8 +141,8 @@ export class CoreApiBackend implements WalletBackend {
     return result.txid;
   }
 
-  private integer(value: unknown, field: string): number {
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+  private integer(value: unknown, field: string, allowNegative = false): number {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || (!allowNegative && value < 0)) {
       throw new Error(`AustraliaCash API returned an invalid ${field}`);
     }
     return value;
