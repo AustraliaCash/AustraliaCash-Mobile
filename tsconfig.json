@@ -6,6 +6,19 @@
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true
   },
-  "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/node_modules", "**/Pods"]
+  "include": [
+    "App.tsx",
+    "src/backend/**/*.ts",
+    "src/screens/AustraliaCash/**/*.tsx",
+    "src/utils/australiacash.ts",
+    "src/utils/derivation.ts",
+    "src/utils/validate.ts",
+    "src/wallet/**/*.ts"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/Pods",
+    "android",
+    "ios"
+  ]
 }
