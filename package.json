@@ -1,11 +1,11 @@
 {
-  "name": "nexus",
+  "name": "australiacash-mobile",
   "version": "1.3.3",
-  "description": "Mobile Litecoin wallet built with React-Native + Redux",
-  "license": "MIT",
+  "description": "AustraliaCash self-custody mobile wallet for Android and iOS",
+  "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/litecoin-foundation/nexus.git"
+    "url": "https://github.com/AustraliaCash/nexus.git"
   },
   "scripts": {
     "android": "react-native run-android",
