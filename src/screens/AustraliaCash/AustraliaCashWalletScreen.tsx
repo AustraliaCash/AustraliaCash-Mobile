@@ -15,6 +15,7 @@ import QRCode from 'react-native-qrcode-svg';
 import {ElectrumWebSocketBackend} from '../../backend/ElectrumWebSocketBackend';
 import {CoreApiBackend} from '../../backend/CoreApiBackend';
 import type {WalletBackend} from '../../backend/WalletBackend';
+import type {AustraliaCashOutputType} from '../../utils/derivation';
 import {AUSTRALIACASH_GENESIS_HASH} from '../../utils/australiacash';
 import {AustraliaCashWalletService, WalletSummary} from '../../wallet/WalletService';
 import {
@@ -34,6 +35,7 @@ type ProviderName = 'electrum' | 'core-api';
 type ScreenMode = 'loading' | 'welcome' | 'backup' | 'restore' | 'wallet';
 
 const NETWORK_KEY = 'AUS_SELECTED_NETWORK';
+const outputTypeKey = (network: NetworkName) => `AUS_${network}_OUTPUT_TYPE`;
 const providerKey = (network: NetworkName) => `AUS_${network}_BACKEND_PROVIDER`;
 const endpointKey = (network: NetworkName, provider: ProviderName) =>
   provider === 'electrum'
@@ -64,6 +66,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [network, setNetwork] = useState<NetworkName>('testnet');
   const [endpoint, setEndpoint] = useState('');
   const [provider, setProvider] = useState<ProviderName>('electrum');
+  const [outputType, setOutputType] = useState<AustraliaCashOutputType>('bech32');
   const [apiToken, setApiToken] = useState('');
   const [phrase, setPhrase] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
@@ -94,6 +97,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     url = endpoint,
     selectedNetwork = network,
     selectedProvider = provider,
+    selectedOutputType = outputType,
     token = apiToken,
   ) => {
     if (!url.trim()) {
@@ -132,7 +136,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
       const service = new AustraliaCashWalletService(
         backendForWallet,
         selectedNetwork,
-        'bech32',
+        selectedOutputType,
       );
       await loadSummary(service);
       await setItem(endpointKey(selectedNetwork, selectedProvider), url.trim());
@@ -152,7 +156,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     } finally {
       setBusy(false);
     }
-  }, [endpoint, network, provider, apiToken, loadSummary]);
+  }, [endpoint, network, provider, outputType, apiToken, loadSummary]);
 
   const refreshWallet = useCallback(async () => {
     if (!walletService || !backend) return;
@@ -183,12 +187,18 @@ const AustraliaCashWalletScreen: React.FC = () => {
             ? savedNetwork
             : 'testnet';
         const savedProvider = (await getItem(providerKey(selectedNetwork))) === 'core-api' ? 'core-api' : 'electrum';
+        const savedOutputTypeValue = await getItem(outputTypeKey(selectedNetwork));
+        const selectedOutputType: AustraliaCashOutputType =
+          savedOutputTypeValue === 'legacy' || savedOutputTypeValue === 'p2sh-segwit' || savedOutputTypeValue === 'bech32m'
+            ? savedOutputTypeValue
+            : 'bech32';
         const savedEndpoint = await getItem(endpointKey(selectedNetwork, savedProvider));
         const hasWallet = await hasStoredWalletMnemonic();
 
         if (!active) return;
         setNetwork(selectedNetwork);
         setProvider(savedProvider);
+        setOutputType(selectedOutputType);
         setEndpoint(savedEndpoint || '');
         setApiToken('');
 
@@ -206,7 +216,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
 
         const firstAddress = await deriveStoredWalletAddress(
           selectedNetwork,
-          'bech32',
+          selectedOutputType,
           false,
           0,
         );
@@ -246,7 +256,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     setBusy(true);
     try {
       await completeWalletSetup();
-      const firstAddress = await deriveStoredWalletAddress(network, 'bech32', false, 0);
+      const firstAddress = await deriveStoredWalletAddress(network, outputType, false, 0);
       setAddress(firstAddress.address);
       setMode('wallet');
     } catch (e) {
@@ -292,8 +302,34 @@ const AustraliaCashWalletScreen: React.FC = () => {
     const savedEndpoint = await getItem(endpointKey(nextNetwork, savedProvider));
     setEndpoint(savedEndpoint || '');
     if (mode === 'wallet') {
-      const firstAddress = await deriveStoredWalletAddress(nextNetwork, 'bech32', false, 0);
+      const savedOutputTypeValue = await getItem(outputTypeKey(nextNetwork));
+      const nextOutputType: AustraliaCashOutputType =
+        savedOutputTypeValue === 'legacy' || savedOutputTypeValue === 'p2sh-segwit' || savedOutputTypeValue === 'bech32m'
+          ? savedOutputTypeValue
+          : 'bech32';
+      setOutputType(nextOutputType);
+      const firstAddress = await deriveStoredWalletAddress(nextNetwork, nextOutputType, false, 0);
       setAddress(firstAddress.address);
+    }
+  };
+
+  const changeOutputType = async (nextOutputType: AustraliaCashOutputType) => {
+    setOutputType(nextOutputType);
+    await setItem(outputTypeKey(network), nextOutputType);
+    if (!backend) {
+      const nextAddress = await deriveStoredWalletAddress(network, nextOutputType, false, 0);
+      setAddress(nextAddress.address);
+      return;
+    }
+    setBusy(true);
+    try {
+      const service = new AustraliaCashWalletService(backend, network, nextOutputType);
+      await loadSummary(service);
+      setWalletService(service);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -494,6 +530,22 @@ const AustraliaCashWalletScreen: React.FC = () => {
                 </TouchableOpacity>
               ))}
             </View>
+            <Text style={styles.label}>Address type</Text>
+            <View style={styles.networkButtons}>
+              {([
+                ['legacy', 'Legacy'],
+                ['p2sh-segwit', 'Wrapped'],
+                ['bech32', 'SegWit'],
+                ['bech32m', 'Taproot'],
+              ] as [AustraliaCashOutputType, string][]).map(([value, label]) => (
+                <TouchableOpacity
+                  key={value}
+                  onPress={() => changeOutputType(value)}
+                  style={[styles.networkButton, outputType === value && styles.networkButtonSelected]}>
+                  <Text style={styles.networkButtonText}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <Text style={styles.label}>Receive address</Text>
             {address ? (
               <View style={styles.qrWrap}>
@@ -545,7 +597,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
                 style={styles.input}
               />
             ) : null}
-            {renderButton(walletService ? 'Reconnect backend' : 'Connect backend', () => connectBackend(endpoint, network, provider, apiToken), provider === 'core-api' && !apiToken.trim())}
+            {renderButton(walletService ? 'Reconnect backend' : 'Connect backend', () => connectBackend(endpoint, network, provider, outputType, apiToken), provider === 'core-api' && !apiToken.trim())}
             <Text style={styles.muted}>{status}{tipHeight !== null ? ` · Height ${tipHeight}` : ''}{serverVersion ? ` · ${serverVersion}` : ''}</Text>
           </View>
 
@@ -568,8 +620,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
               keyboardType="decimal-pad"
               style={styles.input}
             />
-            {renderButton('Review and broadcast', send, !walletService || network === 'mainnet' || !sendAddress.trim() || !sendAmount.trim())}
-            <Text style={styles.warning}>{network === 'mainnet' ? 'Mainnet is view-only in this experimental build. Sending is disabled.' : 'Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Only use testnet funds.'}</Text>
+            {renderButton('Review and broadcast', send, !walletService || network === 'mainnet' || outputType === 'bech32m' || !sendAddress.trim() || !sendAmount.trim())}
+            <Text style={styles.warning}>{network === 'mainnet' ? 'Mainnet is view-only in this experimental build. Sending is disabled.' : outputType === 'bech32m' ? 'Taproot spending is not yet enabled. Use another script type for spending.' : 'Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Only use testnet funds.'}</Text>
           </View>
 
           <View style={styles.panel}>
