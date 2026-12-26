@@ -35,6 +35,7 @@ export interface FeeEstimate {
 export interface WalletBackend {
   readonly id: string;
   readonly network: 'mainnet' | 'testnet' | 'regtest';
+  close?(): void;
 
   getTipHeight(): Promise<number>;
   getGenesisHash(): Promise<string>;
