@@ -309,7 +309,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
             text: 'Broadcast',
             style: 'destructive',
             onPress: () => {
-              void broadcastPrepared(signed);
+              broadcastPrepared(signed).catch(() => undefined);
             },
           },
         ],
@@ -331,7 +331,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
           text: 'Delete wallet',
           style: 'destructive',
           onPress: () => {
-            void (async () => {
+            (async () => {
               setBusy(true);
               try {
                 backendRef.current?.close();
@@ -349,7 +349,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
               } finally {
                 setBusy(false);
               }
-            })();
+            })().catch(() => undefined);
           },
         },
       ],
@@ -513,7 +513,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
             ))}
           </View>
           <TouchableOpacity onPress={deleteWallet} style={styles.secondaryButton}>
-            <Text style={[styles.secondaryButtonText, {color: '#ff8a80'}]}>Delete wallet from this device</Text>
+            <Text style={styles.dangerText}>Delete wallet from this device</Text>
           </TouchableOpacity>
         </>
       )}
@@ -540,6 +540,7 @@ const styles = StyleSheet.create({
   buttonText: {color: '#10151b', fontWeight: '800', fontSize: 14},
   secondaryButton: {padding: 13, alignItems: 'center'},
   secondaryButtonText: {color: '#e6b550', fontWeight: '600'},
+  dangerText: {color: '#ff8a80', fontWeight: '600'},
   words: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginVertical: 10},
   word: {width: '31%', flexDirection: 'row', alignItems: 'center', backgroundColor: '#202b38', padding: 9, borderRadius: 7, marginBottom: 7},
   wordNumber: {color: '#8793a1', width: 20, fontSize: 11},
