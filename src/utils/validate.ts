@@ -22,7 +22,7 @@ export enum AddressType {
 
 export type AddressInfo = {
   bech32: boolean;
-  network: Network;
+  network: Network | 'ambiguous';
   address: string;
   type: AddressType;
 };
@@ -113,7 +113,7 @@ const getAddressInfo = (address: string): AddressInfo => {
   // AUS mainnet and testnet intentionally share P2PKH version 23.
   // A Base58 P2PKH address alone cannot identify which network it belongs to.
   if (version === 23) {
-    return {bech32: false, network: Network.mainnet, address, type: AddressType.p2pkh};
+    return {bech32: false, network: 'ambiguous', address, type: AddressType.p2pkh};
   }
   if (version === 63) {
     return {bech32: false, network: Network.mainnet, address, type: AddressType.p2sh};
@@ -130,7 +130,7 @@ const validate = (address: string, network?: Network): boolean => {
     if (!network) return true;
 
     // Prefix 23 is shared by AUS mainnet and testnet P2PKH.
-    if (!info.bech32 && info.type === AddressType.p2pkh && info.address === address) {
+    if (info.network === 'ambiguous') {
       return network === Network.mainnet || network === Network.testnet;
     }
     return info.network === network;
