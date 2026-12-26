@@ -4,6 +4,7 @@ import {
   createWalletMnemonic,
   deleteStoredWallet,
   getStoredWalletMnemonic,
+  getStoredWalletPassphrase,
   restoreWalletMnemonic,
 } from './WalletVault';
 
@@ -43,6 +44,20 @@ describe('AustraliaCash BIP39 wallet vault', () => {
     expect(setItemMock).toHaveBeenCalledWith('AUS_BIP39_MNEMONIC', VALID_MNEMONIC);
   });
 
+  it('stores an optional BIP39 passphrase in secure storage', async () => {
+    await restoreWalletMnemonic(VALID_MNEMONIC, 'TREZOR');
+
+    expect(setItemMock).toHaveBeenCalledWith('AUS_BIP39_MNEMONIC', VALID_MNEMONIC);
+    expect(setItemMock).toHaveBeenCalledWith('AUS_BIP39_PASSPHRASE', 'TREZOR');
+  });
+
+  it('loads the stored BIP39 passphrase', async () => {
+    getItemMock.mockImplementation(async key =>
+      key === 'AUS_BIP39_PASSPHRASE' ? 'TREZOR' : VALID_MNEMONIC,
+    );
+    await expect(getStoredWalletPassphrase()).resolves.toBe('TREZOR');
+  });
+
   it('rejects invalid recovery phrases', async () => {
     await expect(restoreWalletMnemonic('not a valid recovery phrase')).rejects.toThrow(
       'Invalid BIP39 recovery phrase or checksum',
@@ -68,6 +83,7 @@ describe('AustraliaCash BIP39 wallet vault', () => {
     await deleteStoredWallet();
 
     expect(resetItemMock).toHaveBeenCalledWith('AUS_BIP39_MNEMONIC');
+    expect(resetItemMock).toHaveBeenCalledWith('AUS_BIP39_PASSPHRASE');
     expect(resetItemMock).toHaveBeenCalledWith('AUS_mainnet_bech32_RECEIVE_INDEX');
     expect(resetItemMock).toHaveBeenCalledWith('AUS_regtest_bech32m_CHANGE_INDEX');
   });
