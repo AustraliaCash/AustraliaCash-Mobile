@@ -27,7 +27,7 @@ The app computes script hashes locally from the requested AUS address and networ
 
 ## Authenticated Core API gateway
 
-The `CoreApiBackend` expects an HTTPS service with bearer-token authentication. This service is not AustraliaCash-Core RPC and must not expose node RPC credentials to the client.
+The `CoreApiBackend` expects an HTTPS service with bearer-token authentication and sends the selected chain in the `X-AUS-Network` header (`mainnet`, `testnet` or `regtest`). This service is not AustraliaCash-Core RPC and must not expose node RPC credentials to the client.
 
 | Method | Path | Expected response |
 |---|---|---|
@@ -40,7 +40,7 @@ The `CoreApiBackend` expects an HTTPS service with bearer-token authentication. 
 | GET | `/v1/transactions/{txid}/hex` | `{ "hex": raw_transaction_hex }` |
 | POST | `/v1/transactions/broadcast` | request `{ "hex": signed_raw_transaction }`, response `{ "txid": string }` |
 
-All monetary values are integer satoshis. The API must verify network selection and authenticate/rate-limit clients. Address history, balances and UTXOs require an indexer; Core's standard RPC/REST interfaces alone are not a general address index.
+All monetary values are integer satoshis. Transaction history `value` is the signed net value in satoshis for the requested address; timestamps are Unix seconds. Unconfirmed entries use height 0. The API must verify network selection and authenticate/rate-limit clients. Address history, balances and UTXOs require an indexer; Core's standard RPC/REST interfaces alone are not a general address index.
 
 ## Wallet and transaction behaviour
 
