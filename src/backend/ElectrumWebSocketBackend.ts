@@ -132,7 +132,7 @@ export class ElectrumWebSocketBackend implements WalletBackend {
     );
     return {
       confirmed: this.requireInteger(result.confirmed, 'confirmed balance'),
-      unconfirmed: this.requireInteger(result.unconfirmed, 'unconfirmed balance'),
+      unconfirmed: this.requireInteger(result.unconfirmed, 'unconfirmed balance', true),
     };
   }
 
@@ -216,8 +216,8 @@ export class ElectrumWebSocketBackend implements WalletBackend {
     return Buffer.from(bitcoin.crypto.sha256(script)).reverse().toString('hex');
   }
 
-  private requireInteger(value: unknown, field: string): number {
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+  private requireInteger(value: unknown, field: string, allowNegative = false): number {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || (!allowNegative && value < 0)) {
       throw new Error(`Electrum returned an invalid ${field}`);
     }
     return value;
