@@ -10,6 +10,7 @@ import {
 } from '../utils/derivation';
 
 const AUS_MNEMONIC_KEY = 'AUS_BIP39_MNEMONIC';
+const AUS_SETUP_COMPLETE_KEY = 'AUS_WALLET_SETUP_COMPLETE';
 
 export type {AustraliaCashNetworkName, AustraliaCashOutputType};
 
@@ -59,6 +60,17 @@ export async function hasStoredWalletMnemonic(): Promise<boolean> {
   return Boolean(await getItem(AUS_MNEMONIC_KEY));
 }
 
+export async function hasCompletedWalletSetup(): Promise<boolean> {
+  return (await getItem(AUS_SETUP_COMPLETE_KEY)) === 'true';
+}
+
+export async function completeWalletSetup(): Promise<void> {
+  if (!(await hasStoredWalletMnemonic())) {
+    throw new Error('No AustraliaCash wallet phrase is stored');
+  }
+  await setItem(AUS_SETUP_COMPLETE_KEY, 'true');
+}
+
 export async function getStoredWalletMnemonic(): Promise<string> {
   const mnemonic = await getItem(AUS_MNEMONIC_KEY);
   if (!mnemonic || !bip39.validateMnemonic(mnemonic)) {
@@ -81,6 +93,7 @@ export async function deriveStoredWalletAddress(
 
 export async function deleteStoredWallet(): Promise<void> {
   await resetItem(AUS_MNEMONIC_KEY);
+  await resetItem(AUS_SETUP_COMPLETE_KEY);
   const networks: AustraliaCashNetworkName[] = ['mainnet', 'testnet', 'regtest'];
   const outputTypes: AustraliaCashOutputType[] = ['legacy', 'p2sh-segwit', 'bech32', 'bech32m'];
   await Promise.all(
