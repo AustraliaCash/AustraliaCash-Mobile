@@ -88,8 +88,18 @@ export class CoreApiBackend implements WalletBackend {
         value: this.integer(utxo.value, 'UTXO value'),
         height: this.integer(utxo.height, 'UTXO height'),
         scriptPubKey: utxo.scriptPubKey,
+        address,
       };
     });
+  }
+
+  async getRawTransaction(txid: string): Promise<string> {
+    if (!/^[0-9a-f]{64}$/i.test(txid)) throw new Error('Invalid transaction ID');
+    const result = await this.get<{hex: string}>(`/v1/transactions/${txid}/hex`);
+    if (typeof result.hex !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(result.hex)) {
+      throw new Error('AustraliaCash API returned invalid raw transaction data');
+    }
+    return result.hex;
   }
 
   async estimateFee(targetBlocks: number): Promise<FeeEstimate> {
