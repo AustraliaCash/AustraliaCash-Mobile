@@ -25,7 +25,7 @@ import {
 } from '../../wallet/WalletVault';
 import {getItem, setItem} from '../../utils/keychain';
 
-type NetworkName = 'mainnet' | 'testnet' | 'regtest';
+type NetworkName = 'mainnet' | 'testnet';
 type ScreenMode = 'loading' | 'welcome' | 'backup' | 'restore' | 'wallet';
 
 const NETWORK_KEY = 'AUS_SELECTED_NETWORK';
@@ -148,7 +148,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
       try {
         const savedNetwork = await getItem(NETWORK_KEY);
         const selectedNetwork: NetworkName =
-          savedNetwork === 'mainnet' || savedNetwork === 'regtest'
+          savedNetwork === 'mainnet'
             ? savedNetwork
             : 'testnet';
         const savedEndpoint = await getItem(endpointKey(selectedNetwork));
@@ -371,7 +371,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
               <View style={styles.networkPill}><Text style={styles.networkText}>{network.toUpperCase()}</Text></View>
             </View>
             <View style={styles.networkButtons}>
-              {(['mainnet', 'testnet', 'regtest'] as NetworkName[]).map(item => (
+              {(['mainnet', 'testnet'] as NetworkName[]).map(item => (
                 <TouchableOpacity
                   key={item}
                   onPress={() => changeNetwork(item)}
