@@ -8,7 +8,7 @@ export interface WalletTransaction {
   txid: string;
   height: number;
   confirmations: number;
-  value: number;
+  value?: number;
   fee?: number;
   timestamp?: number;
 }
