@@ -13,7 +13,8 @@
     "src/utils/australiacash.ts",
     "src/utils/derivation.ts",
     "src/utils/validate.ts",
-    "src/wallet/**/*.ts"
+    "src/wallet/**/*.ts",
+    "src/types/**/*.d.ts"
   ],
   "exclude": [
     "**/node_modules",
