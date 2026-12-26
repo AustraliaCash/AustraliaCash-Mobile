@@ -29,8 +29,8 @@ Planned capabilities:
 Network constants and descriptor paths are being aligned with `AustraliaCash-Core:dev4`.
 
 The current descriptor derivation scheme in Core is:
-- Mainnet: `m/<purpose>'/0'/0'/0'/<change>/<index>`
-- Testnet and regtest: `m/<purpose>'/1'/0'/0'/<change>/<index>`
+- Mainnet: `m/<purpose>'/0'/0'/<change>/<index>`
+- Testnet and regtest: `m/<purpose>'/1'/0'/<change>/<index>`
 
 Purpose values are 44 (legacy), 49 (wrapped SegWit), 84 (native SegWit) and 86 (Taproot). Receive uses change branch 0; internal/change uses branch 1.
 
