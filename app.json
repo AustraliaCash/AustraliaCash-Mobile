@@ -2,7 +2,6 @@
   "name": "nexus",
   "displayName": "AustraliaCash",
   "plugins": [
-    "expo-secure-store",
     "react-native-bootsplash"
   ],
   "expo": {
