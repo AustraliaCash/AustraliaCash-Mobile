@@ -1,12 +1,12 @@
 /**
- * AustraliaCash network parameters mirrored from AustraliaCash-Core dev4.
+ * AustraliaCash network parameters from AustraliaCash-Core dev4:
+ * src/kernel/chainparams.cpp (Main, TestNet and RegTest parameter classes).
  *
- * Keep these values in sync with src/kernel/chainparams.cpp in Core.
- * Mainnet and testnet intentionally share P2PKH/WIF and BIP32 version bytes;
- * Base58 P2PKH addresses therefore cannot identify the network by prefix alone.
+ * Base58 prefixes and extended-key versions are shared across all three
+ * networks. The witness HRP is the reliable network discriminator.
  */
 export const AUSTRALIACASH_MAINNET = {
-  messagePrefix: '\\x19AustraliaCash Signed Message:\\n',
+  messagePrefix: '\x1eAustraliacash Signed Message:\n',
   bech32: 'aus',
   bip32: {
     public: 0x0777c31d,
@@ -15,10 +15,10 @@ export const AUSTRALIACASH_MAINNET = {
   pubKeyHash: 23,
   scriptHash: 63,
   wif: 23,
-};
+} as const;
 
 export const AUSTRALIACASH_TESTNET = {
-  messagePrefix: '\\x19AustraliaCash Signed Message:\\n',
+  messagePrefix: '\x1eAustraliacash Signed Message:\n',
   bech32: 'taus',
   bip32: {
     public: 0x0777c31d,
@@ -27,10 +27,10 @@ export const AUSTRALIACASH_TESTNET = {
   pubKeyHash: 23,
   scriptHash: 5,
   wif: 23,
-};
+} as const;
 
 export const AUSTRALIACASH_REGTEST = {
-  messagePrefix: '\\x19AustraliaCash Signed Message:\\n',
+  messagePrefix: '\x1eAustraliacash Signed Message:\n',
   bech32: 'raus',
   bip32: {
     public: 0x0777c31d,
@@ -39,4 +39,9 @@ export const AUSTRALIACASH_REGTEST = {
   pubKeyHash: 23,
   scriptHash: 5,
   wif: 23,
-};
+} as const;
+
+export type AustraliaCashNetwork =
+  | typeof AUSTRALIACASH_MAINNET
+  | typeof AUSTRALIACASH_TESTNET
+  | typeof AUSTRALIACASH_REGTEST;
