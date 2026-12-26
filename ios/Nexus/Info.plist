@@ -60,16 +60,6 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Connect to a supported AustraliaCash hardware wallet over Bluetooth.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>App will use your camera to scan QR codes for AustraliaCash payments</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Unlock &amp; Authorise payments using Face ID</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Location is not required for basic AustraliaCash wallet operation.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose screenshots to send to in-app support or add photo ID verification.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>
