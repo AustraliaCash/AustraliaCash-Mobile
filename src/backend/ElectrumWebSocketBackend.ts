@@ -150,8 +150,18 @@ export class ElectrumWebSocketBackend implements WalletBackend {
         value: this.requireInteger(item.value, 'UTXO value'),
         height: this.requireInteger(item.height, 'UTXO height'),
         scriptPubKey,
+        address,
       };
     });
+  }
+
+  async getRawTransaction(txid: string): Promise<string> {
+    if (!/^[0-9a-f]{64}$/i.test(txid)) throw new Error('Invalid transaction ID');
+    const raw = await this.request('blockchain.transaction.get', [txid, false]);
+    if (typeof raw !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(raw)) {
+      throw new Error('Electrum returned invalid raw transaction data');
+    }
+    return raw;
   }
 
   async estimateFee(targetBlocks: number): Promise<FeeEstimate> {
