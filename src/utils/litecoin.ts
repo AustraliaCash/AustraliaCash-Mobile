@@ -1,23 +1,19 @@
-export const LITECOIN = {
-  messagePrefix: '\x19Litecoin Signed Message:\n',
-  bech32: 'ltc',
-  bip32: {
-    public: 0x019da462, // Ltub
-    private: 0x019d9cfe, // Ltpv
-  },
-  pubKeyHash: 0x30,
-  scriptHash: 0x32,
-  wif: 0xb0,
-};
+import {
+  AUSTRALIACASH_MAINNET,
+  AUSTRALIACASH_TESTNET,
+  AUSTRALIACASH_REGTEST,
+} from './australiacash';
 
-export const LITECOIN_WITH_ZPRV = {
-  messagePrefix: '\x19Litecoin Signed Message:\n',
-  bech32: 'ltc',
-  bip32: {
-    public: 0x04b24746, // zpub
-    private: 0x04b2430c, // zprv
-  },
-  pubKeyHash: 0x30,
-  scriptHash: 0x32,
-  wif: 0xb0,
+/**
+ * Temporary compatibility exports for the existing Nexus call sites.
+ * New code should import explicit AUS network constants and select the
+ * network from wallet/network configuration.
+ */
+export const LITECOIN = AUSTRALIACASH_MAINNET;
+export const LITECOIN_WITH_ZPRV = AUSTRALIACASH_MAINNET;
+
+export {
+  AUSTRALIACASH_MAINNET,
+  AUSTRALIACASH_TESTNET,
+  AUSTRALIACASH_REGTEST,
 };
