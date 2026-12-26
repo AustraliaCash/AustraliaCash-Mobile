@@ -10,7 +10,7 @@ import {
   AustraliaCashOutputType,
 } from '../utils/derivation';
 import {getItem, setItem} from '../utils/keychain';
-import {getStoredWalletMnemonic} from './WalletVault';
+import {getStoredWalletMnemonic, getStoredWalletPassphrase} from './WalletVault';
 import {
   buildAndSignTransaction,
   SignedTransaction,
@@ -41,7 +41,7 @@ export class AustraliaCashWalletService {
     private readonly network: AustraliaCashNetworkName,
     private readonly outputType: AustraliaCashOutputType = 'bech32',
     private readonly gapLimit = DEFAULT_GAP_LIMIT,
-    private readonly bip39Passphrase = '',
+    private readonly bip39Passphrase?: string,
   ) {
     if (backend.network !== network) {
       throw new Error('Wallet/backend network mismatch');
@@ -52,8 +52,11 @@ export class AustraliaCashWalletService {
   }
 
   async getNewReceiveAddress(): Promise<string> {
-    const mnemonic = await getStoredWalletMnemonic();
-    const masterKey = getAustraliaCashMasterKey(mnemonic, this.bip39Passphrase, this.network);
+    const [mnemonic, passphrase] = await Promise.all([
+      getStoredWalletMnemonic(),
+      this.getPassphrase(),
+    ]);
+    const masterKey = getAustraliaCashMasterKey(mnemonic, passphrase, this.network);
     const key = this.indexKey(false);
     let index = this.readIndex(await getItem(key));
 
@@ -79,8 +82,11 @@ export class AustraliaCashWalletService {
   }
 
   async getWalletSummary(): Promise<WalletSummary> {
-    const mnemonic = await getStoredWalletMnemonic();
-    const masterKey = getAustraliaCashMasterKey(mnemonic, this.bip39Passphrase, this.network);
+    const [mnemonic, passphrase] = await Promise.all([
+      getStoredWalletMnemonic(),
+      this.getPassphrase(),
+    ]);
+    const masterKey = getAustraliaCashMasterKey(mnemonic, passphrase, this.network);
     const addresses = [
       ...(await this.scanBranch(masterKey, false)),
       ...(await this.scanBranch(masterKey, true)),
@@ -137,8 +143,9 @@ export class AustraliaCashWalletService {
     recipients: TransactionRecipient[],
     targetBlocks = 2,
   ): Promise<SignedTransaction> {
-    const [mnemonic, summary, feeEstimate] = await Promise.all([
+    const [mnemonic, passphrase, summary, feeEstimate] = await Promise.all([
       getStoredWalletMnemonic(),
+      this.getPassphrase(),
       this.getWalletSummary(),
       this.backend.estimateFee(targetBlocks),
     ]);
@@ -149,7 +156,7 @@ export class AustraliaCashWalletService {
 
     return buildAndSignTransaction({
       mnemonic,
-      bip39Passphrase: this.bip39Passphrase,
+      bip39Passphrase: passphrase,
       network: this.network,
       backend: this.backend,
       utxos: summary.utxos,
@@ -171,6 +178,10 @@ export class AustraliaCashWalletService {
     const signed = await this.prepareSend(recipients, targetBlocks);
     const broadcastTxid = await this.broadcastPreparedTransaction(signed);
     return {...signed, broadcastTxid};
+  }
+
+  private async getPassphrase(): Promise<string> {
+    return this.bip39Passphrase ?? getStoredWalletPassphrase();
   }
 
   private async scanBranch(
