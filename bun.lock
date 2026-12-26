@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "nexus",
+      "name": "australiacash-mobile",
       "dependencies": {
         "@bitcoinerlab/secp256k1": "1.2.0",
         "@bufbuild/protobuf": "2.5.2",
