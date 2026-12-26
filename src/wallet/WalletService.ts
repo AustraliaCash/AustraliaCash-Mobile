@@ -1,7 +1,6 @@
 import {
   WalletBalance,
   WalletTransaction,
-  WalletUtxo,
   WalletBackend,
 } from '../backend/WalletBackend';
 import {
