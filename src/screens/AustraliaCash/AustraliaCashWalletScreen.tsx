@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -63,6 +63,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [sendAddress, setSendAddress] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [backend, setBackend] = useState<ElectrumWebSocketBackend | null>(null);
+  const backendRef = useRef<ElectrumWebSocketBackend | null>(null);
   const [walletService, setWalletService] = useState<AustraliaCashWalletService | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -100,6 +101,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
       );
       await loadSummary(service);
       await setItem(endpointKey(selectedNetwork), url.trim());
+      backendRef.current = nextBackend;
       setBackend(nextBackend);
       setWalletService(service);
       setEndpoint(url.trim());
@@ -181,15 +183,10 @@ const AustraliaCashWalletScreen: React.FC = () => {
     initialize();
     return () => {
       active = false;
-      backend?.close();
+      backendRef.current?.close();
+      backendRef.current = null;
     };
   }, []);
-
-  useEffect(() => {
-    if (mode === 'wallet' && endpoint && !walletService && !busy) {
-      connectBackend(endpoint, network);
-    }
-  }, [mode, endpoint, network, walletService, busy, connectBackend]);
 
   const beginCreate = async () => {
     setBusy(true);
@@ -237,7 +234,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
   };
 
   const changeNetwork = async (nextNetwork: NetworkName) => {
-    backend?.close();
+    backendRef.current?.close();
+    backendRef.current = null;
     setBackend(null);
     setWalletService(null);
     setTipHeight(null);
@@ -316,7 +314,6 @@ const AustraliaCashWalletScreen: React.FC = () => {
           <Text style={styles.heading}>Your AUS wallet</Text>
           <Text style={styles.body}>Create a new 12-word recovery phrase or restore an existing BIP39 wallet. Your recovery phrase is stored in the device Keychain/Keystore.</Text>
           {renderButton('Create new wallet', beginCreate)}
-          {renderButton('Restore wallet', () => setMode('restore'), true)}
           <TouchableOpacity onPress={() => setMode('restore')} style={styles.secondaryButton}>
             <Text style={styles.secondaryButtonText}>I already have a recovery phrase</Text>
           </TouchableOpacity>
