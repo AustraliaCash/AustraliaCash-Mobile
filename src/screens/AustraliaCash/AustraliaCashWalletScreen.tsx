@@ -593,8 +593,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
               {renderButton('New address', newReceiveAddress, !walletService)}
             </View>
             <Text style={styles.label}>Balance</Text>
-            <Text style={styles.balance}>{formatAUS(balance.confirmed + balance.unconfirmed)} AUS</Text>
-            <Text style={styles.muted}>Confirmed: {formatAUS(balance.confirmed)} · Unconfirmed: {formatAUS(balance.unconfirmed)}</Text>
+            <Text style={styles.balance}>{walletService ? `${formatAUS(balance.confirmed + balance.unconfirmed)} AUS` : '— AUS'}</Text>
+            <Text style={styles.muted}>{walletService ? `Confirmed: ${formatAUS(balance.confirmed)} · Unconfirmed: ${formatAUS(balance.unconfirmed)}` : 'Connect a verified backend to retrieve your balance.'}</Text>
           </View>
 
           <View style={styles.panel}>
@@ -664,7 +664,9 @@ const AustraliaCashWalletScreen: React.FC = () => {
               <Text style={styles.heading}>Recent transactions</Text>
               {renderButton('Refresh', refreshWallet, !walletService)}
             </View>
-            {history.length === 0 ? (
+            {!walletService ? (
+              <Text style={styles.muted}>Connect a backend to load transaction history.</Text>
+            ) : history.length === 0 ? (
               <Text style={styles.muted}>No transaction history found for the scanned address range.</Text>
             ) : history.slice(0, 12).map(tx => (
               <View key={tx.txid} style={styles.transaction}>
