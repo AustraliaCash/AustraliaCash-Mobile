@@ -481,9 +481,9 @@
 					"$(inherited)",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.litecoin.--PRODUCT-NAME-rfc1034identifier-";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.litecoin.nexusTests;
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = com.litecoin.nexusTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.australiacash.--PRODUCT-NAME-rfc1034identifier-";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = org.australiacash.mobileTests;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = org.australiacash.mobileTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/plasma.app/plasma";
 			};
@@ -509,9 +509,9 @@
 					"$(inherited)",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.litecoin.--PRODUCT-NAME-rfc1034identifier-";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.litecoin.nexusTests;
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = com.litecoin.nexusTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.australiacash.--PRODUCT-NAME-rfc1034identifier-";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = org.australiacash.mobileTests;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = org.australiacash.mobileTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/plasma.app/plasma";
 			};
@@ -530,7 +530,7 @@
 				ENABLE_BITCODE = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = nexus/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Nexus;
+				INFOPLIST_KEY_CFBundleDisplayName = AustraliaCash;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -549,8 +549,8 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.litecoin.--PRODUCT-NAME-rfc1034identifier-";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.litecoin.nexus;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.australiacash.--PRODUCT-NAME-rfc1034identifier-";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = org.australiacash.mobile;
 				PRODUCT_NAME = nexus;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -574,7 +574,7 @@
 				DEVELOPMENT_TEAM = ZV7987N2ZC;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = nexus/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Nexus;
+				INFOPLIST_KEY_CFBundleDisplayName = AustraliaCash;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -593,8 +593,8 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.litecoin.--PRODUCT-NAME-rfc1034identifier-";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.litecoin.nexus;
+				PRODUCT_BUNDLE_IDENTIFIER = "org.australiacash.--PRODUCT-NAME-rfc1034identifier-";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = org.australiacash.mobile;
 				PRODUCT_NAME = nexus;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
