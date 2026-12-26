@@ -37,6 +37,9 @@ export async function createWalletMnemonic(): Promise<string> {
  * intentionally not persisted; users must retain it independently.
  */
 export async function restoreWalletMnemonic(mnemonicInput: string): Promise<void> {
+  if (await getItem(AUS_MNEMONIC_KEY)) {
+    throw new Error('A wallet is already stored. Delete it explicitly before restoring another phrase');
+  }
   const mnemonic = normalizeMnemonic(mnemonicInput);
   if (!bip39.validateMnemonic(mnemonic)) {
     throw new Error('Invalid BIP39 recovery phrase or checksum');
@@ -78,4 +81,15 @@ export async function deriveStoredWalletAddress(
 
 export async function deleteStoredWallet(): Promise<void> {
   await resetItem(AUS_MNEMONIC_KEY);
+  const networks: AustraliaCashNetworkName[] = ['mainnet', 'testnet', 'regtest'];
+  const outputTypes: AustraliaCashOutputType[] = ['legacy', 'p2sh-segwit', 'bech32', 'bech32m'];
+  await Promise.all(
+    networks.flatMap(network =>
+      outputTypes.flatMap(outputType =>
+        ['RECEIVE', 'CHANGE'].map(branch =>
+          resetItem(`AUS_${network}_${outputType}_${branch}_INDEX`),
+        ),
+      ),
+    ),
+  );
 }
