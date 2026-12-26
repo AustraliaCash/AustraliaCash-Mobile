@@ -81,6 +81,9 @@ export async function buildAndSignTransaction(args: {
   } = args;
 
   if (backend.network !== network) throw new Error('Wallet/backend network mismatch');
+  if (network === 'mainnet') {
+    throw new Error('Mainnet spending is disabled in this experimental build');
+  }
   if (!utxos.length) throw new Error('No spendable UTXOs supplied');
   if (!recipients.length) throw new Error('At least one recipient is required');
   if (!Number.isFinite(feeRateSatsPerVbyte) || feeRateSatsPerVbyte <= 0 || feeRateSatsPerVbyte > 1000) {
