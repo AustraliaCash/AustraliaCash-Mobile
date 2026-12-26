@@ -166,6 +166,7 @@ export class CoreApiBackend implements WalletBackend {
       headers: {
         Accept: 'application/json',
         Authorization: `Bearer ${this.accessToken}`,
+        'X-AUS-Network': this.network,
         ...options.headers,
       },
     });
