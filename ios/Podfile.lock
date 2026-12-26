@@ -177,67 +177,6 @@ PODS:
     - SocketRocket
     - Yoga
   - MMKVCore (2.4.0)
-  - NitroJade (0.0.2):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - NitroModules
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTRequired
-    - RCTTypeSafety
-    - React-callinvoker
-    - React-Core
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/bridging
-    - ReactCommon/turbomodule/core
-    - SocketRocket
-    - SwiftCBOR (~> 0.4)
-    - Yoga
-  - NitroLndltc (0.0.6):
-    - boost
-    - DoubleConversion
-    - fast_float
-    - fmt
-    - glog
-    - hermes-engine
-    - NitroModules
-    - RCT-Folly
-    - RCT-Folly/Fabric
-    - RCTRequired
-    - RCTTypeSafety
-    - React-callinvoker
-    - React-Core
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/bridging
-    - ReactCommon/turbomodule/core
-    - SocketRocket
-    - Yoga
   - NitroMmkv (4.3.1):
     - boost
     - DoubleConversion
@@ -3612,8 +3551,6 @@ DEPENDENCIES:
   - glog (from `../node_modules/react-native/third-party-podspecs/glog.podspec`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - lottie-react-native (from `../node_modules/lottie-react-native`)
-  - NitroJade (from `../node_modules/react-native-nitro-jade`)
-  - NitroLndltc (from `../node_modules/react-native-nitro-lndltc`)
   - NitroMmkv (from `../node_modules/react-native-mmkv`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
   - QuickCrypto (from `../node_modules/react-native-quick-crypto`)
@@ -3792,10 +3729,6 @@ EXTERNAL SOURCES:
     :tag: hermes-v250829098.0.4
   lottie-react-native:
     :path: "../node_modules/lottie-react-native"
-  NitroJade:
-    :path: "../node_modules/react-native-nitro-jade"
-  NitroLndltc:
-    :path: "../node_modules/react-native-nitro-lndltc"
   NitroMmkv:
     :path: "../node_modules/react-native-mmkv"
   NitroModules:
@@ -4035,8 +3968,6 @@ SPEC CHECKSUMS:
   lottie-ios: 8f959969761e9c45d70353667d00af0e5b9cadb3
   lottie-react-native: 994a0f1696a7ea01f63443e53a860c735246082d
   MMKVCore: 3d16ce9f7d411e135020915fde98a056859a1efa
-  NitroJade: ed70b402a1b7e8d57589b061dac0932e23681123
-  NitroLndltc: edff884ebea2dcd511c75dc667cb8bfa9eafff30
   NitroMmkv: ef2074caf812c4e421ff5cfd61ddec2d9d520fea
   NitroModules: b632f83915f059473b72b5d6fb90ff2c2ca674c1
   QuickCrypto: 8c47ccd25b3c3e0e8899367bac0215b19f77107b
