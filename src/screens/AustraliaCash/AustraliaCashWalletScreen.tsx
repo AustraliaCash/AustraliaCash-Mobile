@@ -271,17 +271,44 @@ const AustraliaCashWalletScreen: React.FC = () => {
     }
   };
 
+  const broadcastPrepared = async (signed: Awaited<ReturnType<AustraliaCashWalletService['prepareSend']>>) => {
+    if (!walletService) return;
+    setBusy(true);
+    setError('');
+    try {
+      const txid = await walletService.broadcastPreparedTransaction(signed);
+      Alert.alert('Transaction broadcast', `Transaction ID:\\n${txid}`);
+      setSendAddress('');
+      setSendAmount('');
+      await refreshWallet();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const send = async () => {
     if (!walletService) return;
     setBusy(true);
     setError('');
     try {
       const value = parseAUS(sendAmount);
-      const result = await walletService.send([{address: sendAddress.trim(), value}]);
-      Alert.alert('Transaction broadcast', `Transaction ID:\n${result.broadcastTxid}`);
-      setSendAddress('');
-      setSendAmount('');
-      await refreshWallet();
+      const signed = await walletService.prepareSend([{address: sendAddress.trim(), value}]);
+      Alert.alert(
+        'Review AUS transaction',
+        `Recipient: ${sendAddress.trim()}\\nAmount: ${formatAUS(value)} AUS\\nEstimated fee: ${formatAUS(signed.fee)} AUS\\n\\nVerify the recipient and amount before broadcasting. This transaction cannot be reversed.`,
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {
+            text: 'Broadcast',
+            style: 'destructive',
+            onPress: () => {
+              void broadcastPrepared(signed);
+            },
+          },
+        ],
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -428,7 +455,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
               style={styles.input}
             />
             {renderButton('Review and broadcast', send, !walletService || !sendAddress.trim() || !sendAmount.trim())}
-            <Text style={styles.warning}>This development build has no independent transaction confirmation screen yet. Only use testnet funds.</Text>
+            <Text style={styles.warning}>Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Only use testnet funds.</Text>
           </View>
 
           <View style={styles.panel}>
