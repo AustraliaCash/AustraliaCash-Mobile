@@ -22,7 +22,7 @@ const NETWORKS = {
 export type SpendableUtxo = WalletUtxo & {
   index: number;
   internal: boolean;
-  outputType: Exclude<AustraliaCashOutputType, 'bech32m'>;
+  outputType: AustraliaCashOutputType;
 };
 
 export interface TransactionRecipient {
@@ -38,7 +38,7 @@ export interface SignedTransaction {
   inputCount: number;
 }
 
-const INPUT_VBYTES: Record<SpendableUtxo['outputType'], number> = {
+const INPUT_VBYTES: Partial<Record<AustraliaCashOutputType, number>> = {
   legacy: 148,
   'p2sh-segwit': 91,
   bech32: 68,
@@ -66,7 +66,7 @@ export async function buildAndSignTransaction(args: {
   recipients: TransactionRecipient[];
   feeRateSatsPerVbyte: number;
   changeAddressIndex: number;
-  changeOutputType: SpendableUtxo['outputType'];
+  changeOutputType: AustraliaCashOutputType;
 }): Promise<SignedTransaction> {
   const {
     mnemonic,
@@ -88,6 +88,10 @@ export async function buildAndSignTransaction(args: {
   }
   if (!Number.isSafeInteger(changeAddressIndex) || changeAddressIndex < 0) {
     throw new Error('Invalid change address index');
+  }
+
+  if (changeOutputType === 'bech32m') {
+    throw new Error('Taproot change outputs are not enabled until BIP86 signing is independently verified');
   }
 
   const bitcoinNetwork = NETWORKS[network];
@@ -149,7 +153,11 @@ export async function buildAndSignTransaction(args: {
     selected.push(utxo);
     selectedTotal += utxo.value;
 
-    const inputSize = selected.reduce((total, input) => total + INPUT_VBYTES[input.outputType], 0);
+    const inputSize = selected.reduce((total, input) => {
+      const size = INPUT_VBYTES[input.outputType];
+      if (size === undefined) throw new Error('Unsupported transaction input type');
+      return total + size;
+    }, 0);
     const noChangeFee = Math.ceil((10 + inputSize + recipientOutputSize) * feeRateSatsPerVbyte);
     const withChangeFee = Math.ceil(
       (10 + inputSize + recipientOutputSize + changeOutputSize) * feeRateSatsPerVbyte,
