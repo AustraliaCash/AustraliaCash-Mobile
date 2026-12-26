@@ -25,8 +25,8 @@ const PURPOSE: Record<AustraliaCashOutputType, number> = {
 
 /**
  * Mirrors AustraliaCash-Core dev4 DescriptorScriptPubKeyMan::SetupDescriptorGeneration:
- * mainnet m/<purpose>'/0'/0'/0'/<0 receive | 1 change>/<index>
- * testnet/regtest m/<purpose>'/1'/0'/0'/<0 receive | 1 change>/<index>
+ * mainnet m/<purpose>'/0'/0'/<0 receive | 1 change>/<index>
+ * testnet/regtest m/<purpose>'/1'/0'/<0 receive | 1 change>/<index>
  */
 export function getAustraliaCashDerivationPath(
   network: AustraliaCashNetworkName,
@@ -38,7 +38,7 @@ export function getAustraliaCashDerivationPath(
     throw new Error('Invalid derivation index');
   }
   const coinType = network === 'mainnet' ? 0 : 1;
-  return `m/${PURPOSE[outputType]}'/${coinType}'/0'/0'/${internal ? 1 : 0}/${index}`;
+  return `m/${PURPOSE[outputType]}'/${coinType}'/0'/${internal ? 1 : 0}/${index}`;
 }
 
 export function mnemonicToAustraliaCashSeed(mnemonic: string, passphrase = ''): Uint8Array {
