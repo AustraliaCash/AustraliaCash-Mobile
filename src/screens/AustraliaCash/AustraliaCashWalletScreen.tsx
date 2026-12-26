@@ -23,6 +23,7 @@ import {
   createWalletMnemonic,
   deleteStoredWallet,
   getStoredWalletMnemonic,
+  getStoredWalletPassphrase,
   hasCompletedWalletSetup,
   hasStoredWalletMnemonic,
   restoreWalletMnemonic,
@@ -69,6 +70,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [outputType, setOutputType] = useState<AustraliaCashOutputType>('bech32');
   const [apiToken, setApiToken] = useState('');
   const [phrase, setPhrase] = useState('');
+  const [bip39Passphrase, setBip39Passphrase] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
   const [address, setAddress] = useState('');
   const [balance, setBalance] = useState({confirmed: 0, unconfirmed: 0});
@@ -210,6 +212,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
         const setupComplete = await hasCompletedWalletSetup();
         if (!setupComplete) {
           setPhrase(await getStoredWalletMnemonic());
+          setBip39Passphrase(await getStoredWalletPassphrase());
           setMode('backup');
           return;
         }
@@ -242,7 +245,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     setBusy(true);
     setError('');
     try {
-      const newPhrase = await createWalletMnemonic();
+      const newPhrase = await createWalletMnemonic(bip39Passphrase);
       setPhrase(newPhrase);
       setMode('backup');
     } catch (e) {
@@ -256,6 +259,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     setBusy(true);
     try {
       await completeWalletSetup();
+      setBip39Passphrase('');
       const firstAddress = await deriveStoredWalletAddress(network, outputType, false, 0);
       setAddress(firstAddress.address);
       setMode('wallet');
@@ -270,9 +274,10 @@ const AustraliaCashWalletScreen: React.FC = () => {
     setBusy(true);
     setError('');
     try {
-      await restoreWalletMnemonic(recoveryInput);
+      await restoreWalletMnemonic(recoveryInput, bip39Passphrase);
       await completeWalletSetup();
       setRecoveryInput('');
+      setBip39Passphrase('');
       const firstAddress = await deriveStoredWalletAddress(network, outputType, false, 0);
       setAddress(firstAddress.address);
       setMode('wallet');
@@ -427,6 +432,9 @@ const AustraliaCashWalletScreen: React.FC = () => {
                 setWalletService(null);
                 await deleteStoredWallet();
                 setAddress('');
+                setPhrase('');
+                setBip39Passphrase('');
+                setRecoveryInput('');
                 setBalance({confirmed: 0, unconfirmed: 0});
                 setHistory([]);
                 setTipHeight(null);
@@ -473,6 +481,16 @@ const AustraliaCashWalletScreen: React.FC = () => {
         <View style={styles.panel}>
           <Text style={styles.heading}>Your AUS wallet</Text>
           <Text style={styles.body}>Create a new 12-word recovery phrase or restore an existing BIP39 wallet. Your recovery phrase is stored in the device Keychain/Keystore.</Text>
+          <TextInput
+            value={bip39Passphrase}
+            onChangeText={setBip39Passphrase}
+            placeholder="Optional BIP39 passphrase"
+            placeholderTextColor="#7f8792"
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={styles.input}
+          />
           {renderButton('Create new wallet', beginCreate)}
           <TouchableOpacity onPress={() => setMode('restore')} style={styles.secondaryButton}>
             <Text style={styles.secondaryButtonText}>I already have a recovery phrase</Text>
@@ -484,6 +502,9 @@ const AustraliaCashWalletScreen: React.FC = () => {
         <View style={styles.panel}>
           <Text style={styles.heading}>Write down your recovery phrase</Text>
           <Text style={styles.warning}>Anyone with these words can spend your AUS. Never share them or enter them into a website.</Text>
+          {bip39Passphrase.length > 0 ? (
+            <Text style={styles.warning}>BIP39 passphrase (also required to restore): {bip39Passphrase}. Record it separately and exactly.</Text>
+          ) : null}
           <View style={styles.words}>
             {phrase.split(' ').map((word, index) => (
               <View key={index} style={styles.word}>
@@ -509,6 +530,16 @@ const AustraliaCashWalletScreen: React.FC = () => {
             autoCapitalize="none"
             autoCorrect={false}
             style={[styles.input, styles.recoveryInput]}
+          />
+          <TextInput
+            value={bip39Passphrase}
+            onChangeText={setBip39Passphrase}
+            placeholder="Optional BIP39 passphrase"
+            placeholderTextColor="#7f8792"
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            style={styles.input}
           />
           {renderButton('Restore wallet', restore, recoveryInput.trim().length === 0)}
           <TouchableOpacity onPress={() => setMode('welcome')} style={styles.secondaryButton}>
