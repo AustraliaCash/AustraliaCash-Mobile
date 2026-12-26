@@ -11,6 +11,7 @@ import {
 
 const AUS_MNEMONIC_KEY = 'AUS_BIP39_MNEMONIC';
 const AUS_SETUP_COMPLETE_KEY = 'AUS_WALLET_SETUP_COMPLETE';
+const AUS_BIP39_PASSPHRASE_KEY = 'AUS_BIP39_PASSPHRASE';
 
 export type {AustraliaCashNetworkName, AustraliaCashOutputType};
 
@@ -22,7 +23,7 @@ const normalizeMnemonic = (mnemonic: string): string =>
  * The phrase is written to Keychain/Keystore, never Redux or AsyncStorage.
  * The caller must display it once and require a confirmation step.
  */
-export async function createWalletMnemonic(): Promise<string> {
+export async function createWalletMnemonic(bip39Passphrase = ''): Promise<string> {
   if (await getItem(AUS_MNEMONIC_KEY)) {
     throw new Error('An AustraliaCash wallet is already stored on this device');
   }
@@ -30,6 +31,7 @@ export async function createWalletMnemonic(): Promise<string> {
   const entropy = Crypto.randomBytes(16);
   const mnemonic = bip39.entropyToMnemonic(Buffer.from(entropy).toString('hex'));
   await storeWalletMnemonic(mnemonic);
+  await storeWalletPassphrase(bip39Passphrase);
   return mnemonic;
 }
 
@@ -37,7 +39,7 @@ export async function createWalletMnemonic(): Promise<string> {
  * Restore a wallet from a user-entered BIP39 phrase. A BIP39 passphrase is
  * intentionally not persisted; users must retain it independently.
  */
-export async function restoreWalletMnemonic(mnemonicInput: string): Promise<void> {
+export async function restoreWalletMnemonic(mnemonicInput: string, bip39Passphrase = ''): Promise<void> {
   if (await getItem(AUS_MNEMONIC_KEY)) {
     throw new Error('A wallet is already stored. Delete it explicitly before restoring another phrase');
   }
@@ -46,6 +48,7 @@ export async function restoreWalletMnemonic(mnemonicInput: string): Promise<void
     throw new Error('Invalid BIP39 recovery phrase or checksum');
   }
   await storeWalletMnemonic(mnemonic);
+  await storeWalletPassphrase(bip39Passphrase);
 }
 
 async function storeWalletMnemonic(mnemonicInput: string): Promise<void> {
@@ -54,6 +57,19 @@ async function storeWalletMnemonic(mnemonicInput: string): Promise<void> {
     throw new Error('Invalid BIP39 recovery phrase or checksum');
   }
   await setItem(AUS_MNEMONIC_KEY, mnemonic);
+}
+
+async function storeWalletPassphrase(passphrase: string): Promise<void> {
+  const normalized = passphrase.normalize('NFKD');
+  if (normalized.length === 0) {
+    await resetItem(AUS_BIP39_PASSPHRASE_KEY);
+  } else {
+    await setItem(AUS_BIP39_PASSPHRASE_KEY, normalized);
+  }
+}
+
+export async function getStoredWalletPassphrase(): Promise<string> {
+  return (await getItem(AUS_BIP39_PASSPHRASE_KEY)) || '';
 }
 
 export async function hasStoredWalletMnemonic(): Promise<boolean> {
@@ -84,16 +100,18 @@ export async function deriveStoredWalletAddress(
   outputType: AustraliaCashOutputType,
   internal = false,
   index = 0,
-  bip39Passphrase = '',
+  bip39Passphrase?: string,
 ): Promise<{address: string; path: string; publicKey: Uint8Array}> {
   const mnemonic = await getStoredWalletMnemonic();
-  const masterKey = getAustraliaCashMasterKey(mnemonic, bip39Passphrase, network);
+  const passphrase = bip39Passphrase ?? await getStoredWalletPassphrase();
+  const masterKey = getAustraliaCashMasterKey(mnemonic, passphrase, network);
   return deriveAustraliaCashAddress(masterKey, network, outputType, internal, index);
 }
 
 export async function deleteStoredWallet(): Promise<void> {
   await resetItem(AUS_MNEMONIC_KEY);
   await resetItem(AUS_SETUP_COMPLETE_KEY);
+  await resetItem(AUS_BIP39_PASSPHRASE_KEY);
   const networks: AustraliaCashNetworkName[] = ['mainnet', 'testnet', 'regtest'];
   const outputTypes: AustraliaCashOutputType[] = ['legacy', 'p2sh-segwit', 'bech32', 'bech32m'];
   await Promise.all(
