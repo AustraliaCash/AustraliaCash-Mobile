@@ -494,8 +494,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
               keyboardType="decimal-pad"
               style={styles.input}
             />
-            {renderButton('Review and broadcast', send, !walletService || !sendAddress.trim() || !sendAmount.trim())}
-            <Text style={styles.warning}>Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Only use testnet funds.</Text>
+            {renderButton('Review and broadcast', send, !walletService || network === 'mainnet' || !sendAddress.trim() || !sendAmount.trim())}
+            <Text style={styles.warning}>{network === 'mainnet' ? 'Mainnet is view-only in this experimental build. Sending is disabled.' : 'Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Only use testnet funds.'}</Text>
           </View>
 
           <View style={styles.panel}>
