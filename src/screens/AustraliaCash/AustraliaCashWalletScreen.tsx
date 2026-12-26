@@ -121,22 +121,24 @@ const AustraliaCashWalletScreen: React.FC = () => {
         nextBackend = new CoreApiBackend(url.trim(), selectedNetwork, token);
       }
 
-      const genesisHash = await nextBackend.getGenesisHash();
+      if (!nextBackend) throw new Error('Unable to initialize the selected wallet backend');
+      const backendForWallet = nextBackend;
+      const genesisHash = await backendForWallet.getGenesisHash();
       const expectedGenesisHash = AUSTRALIACASH_GENESIS_HASH[selectedNetwork];
       if (!expectedGenesisHash || genesisHash !== expectedGenesisHash) {
         throw new Error('The configured endpoint is not the selected AustraliaCash chain');
       }
-      const tip = await nextBackend.getTipHeight();
+      const tip = await backendForWallet.getTipHeight();
       const service = new AustraliaCashWalletService(
-        nextBackend,
+        backendForWallet,
         selectedNetwork,
         'bech32',
       );
       await loadSummary(service);
       await setItem(endpointKey(selectedNetwork, selectedProvider), url.trim());
       await setItem(providerKey(selectedNetwork), selectedProvider);
-      backendRef.current = nextBackend;
-      setBackend(nextBackend);
+      backendRef.current = backendForWallet;
+      setBackend(backendForWallet);
       setWalletService(service);
       setEndpoint(url.trim());
       setProvider(selectedProvider);
