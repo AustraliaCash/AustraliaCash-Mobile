@@ -42,6 +42,7 @@ export class AustraliaCashWalletService {
     private readonly network: AustraliaCashNetworkName,
     private readonly outputType: AustraliaCashOutputType = 'bech32',
     private readonly gapLimit = DEFAULT_GAP_LIMIT,
+    private readonly bip39Passphrase = '',
   ) {
     if (backend.network !== network) {
       throw new Error('Wallet/backend network mismatch');
@@ -53,7 +54,7 @@ export class AustraliaCashWalletService {
 
   async getNewReceiveAddress(): Promise<string> {
     const mnemonic = await getStoredWalletMnemonic();
-    const masterKey = getAustraliaCashMasterKey(mnemonic, '', this.network);
+    const masterKey = getAustraliaCashMasterKey(mnemonic, this.bip39Passphrase, this.network);
     const key = this.indexKey(false);
     let index = this.readIndex(await getItem(key));
 
@@ -66,26 +67,21 @@ export class AustraliaCashWalletService {
         index,
       ).address;
       const history = await this.backend.getHistory(address);
-      if (history.length === 0) continue;
+      if (history.length === 0) {
+        await setItem(key, String(index + 1));
+        return address;
+      }
 
       // Address was already used. Advance the persisted cursor and keep looking.
       await setItem(key, String(index + 1));
     }
 
-    const address = deriveAustraliaCashAddress(
-      masterKey,
-      this.network,
-      this.outputType,
-      false,
-      index,
-    ).address;
-    await setItem(key, String(index + 1));
-    return address;
+    throw new Error('Unable to find an unused receive address within the scan limit');
   }
 
   async getWalletSummary(): Promise<WalletSummary> {
     const mnemonic = await getStoredWalletMnemonic();
-    const masterKey = getAustraliaCashMasterKey(mnemonic, '', this.network);
+    const masterKey = getAustraliaCashMasterKey(mnemonic, this.bip39Passphrase, this.network);
     const addresses = [
       ...(await this.scanBranch(masterKey, false)),
       ...(await this.scanBranch(masterKey, true)),
@@ -154,13 +150,14 @@ export class AustraliaCashWalletService {
 
     const signed = await buildAndSignTransaction({
       mnemonic,
+      bip39Passphrase: this.bip39Passphrase,
       network: this.network,
       backend: this.backend,
       utxos: summary.utxos,
       recipients,
       feeRateSatsPerVbyte: feeEstimate.satoshisPerVbyte,
       changeAddressIndex,
-      changeOutputType: this.outputType as SpendableUtxo['outputType'],
+      changeOutputType: this.outputType,
     });
 
     // Only the signed raw transaction leaves the device.
