@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Nexus</string>
+	<string>AustraliaCash</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -28,20 +28,20 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>litecoin</string>
+			<string>australiacash</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>litecoin</string>
+				<string>australiacash</string>
 			</array>
 		</dict>
 		<dict>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>nexus</string>
+			<string>aus</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>nexus</string>
+				<string>aus</string>
 			</array>
 		</dict>
 	</array>
@@ -61,13 +61,13 @@
 		<true/>
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Connect to Nexus Hardware Wallet over Bluetooth.</string>
+	<string>Connect to a supported AustraliaCash hardware wallet over Bluetooth.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>App will use your camera to scan QR codes for Litecoin Payments</string>
+	<string>App will use your camera to scan QR codes for AustraliaCash payments</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock &amp; Authorise payments using Face ID</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is used to determine the best Buy/Sell Litecoin provider.</string>
+	<string>Location is not required for basic AustraliaCash wallet operation.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose screenshots to send to in-app support or add photo ID verification.</string>
 	<key>RCTNewArchEnabled</key>
