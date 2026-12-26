@@ -37,6 +37,7 @@ export interface WalletBackend {
   readonly network: 'mainnet' | 'testnet' | 'regtest';
 
   getTipHeight(): Promise<number>;
+  getGenesisHash(): Promise<string>;
   getBalance(address: string): Promise<WalletBalance>;
   getHistory(address: string): Promise<WalletTransaction[]>;
   getUtxos(address: string): Promise<WalletUtxo[]>;
