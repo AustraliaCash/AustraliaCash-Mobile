@@ -53,7 +53,7 @@ export function getAustraliaCashMasterKey(
   passphrase = '',
   network: AustraliaCashNetworkName = 'mainnet',
 ): BIP32Interface {
-  return bip32.fromSeed(mnemonicToAustraliaCashSeed(mnemonic, passphrase), NETWORKS[network]);
+  return bip32.fromSeed(Buffer.from(mnemonicToAustraliaCashSeed(mnemonic, passphrase)), NETWORKS[network]);
 }
 
 export function deriveAustraliaCashAddress(
