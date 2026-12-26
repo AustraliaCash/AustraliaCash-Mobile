@@ -12,6 +12,7 @@ import {
 import Clipboard from '@react-native-clipboard/clipboard';
 
 import {ElectrumWebSocketBackend} from '../../backend/ElectrumWebSocketBackend';
+import {AUSTRALIACASH_GENESIS_HASH} from '../../utils/australiacash';
 import {AustraliaCashWalletService, WalletSummary} from '../../wallet/WalletService';
 import {
   completeWalletSetup,
@@ -93,6 +94,11 @@ const AustraliaCashWalletScreen: React.FC = () => {
       nextBackend = new ElectrumWebSocketBackend(url.trim(), selectedNetwork);
       await nextBackend.connect();
       const version = await nextBackend.getServerVersion();
+      const genesisHash = await nextBackend.getGenesisHash();
+      const expectedGenesisHash = AUSTRALIACASH_GENESIS_HASH[selectedNetwork];
+      if (!expectedGenesisHash || genesisHash !== expectedGenesisHash) {
+        throw new Error('The configured endpoint is not the selected AustraliaCash chain');
+      }
       const tip = await nextBackend.getTipHeight();
       const service = new AustraliaCashWalletService(
         nextBackend,
