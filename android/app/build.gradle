@@ -88,7 +88,7 @@ android {
         checkReleaseBuilds false
     }
     defaultConfig {
-        applicationId "com.litecoin.nexus"
+        applicationId "org.australiacash.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 22
