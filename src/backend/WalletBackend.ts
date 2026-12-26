@@ -19,6 +19,7 @@ export interface WalletUtxo {
   value: number;
   height: number;
   scriptPubKey: string;
+  address: string;
 }
 
 export interface WalletBalance {
@@ -39,6 +40,7 @@ export interface WalletBackend {
   getBalance(address: string): Promise<WalletBalance>;
   getHistory(address: string): Promise<WalletTransaction[]>;
   getUtxos(address: string): Promise<WalletUtxo[]>;
+  getRawTransaction(txid: string): Promise<string>;
   estimateFee(targetBlocks: number): Promise<FeeEstimate>;
   broadcastTransaction(signedTransactionHex: string): Promise<string>;
 }
