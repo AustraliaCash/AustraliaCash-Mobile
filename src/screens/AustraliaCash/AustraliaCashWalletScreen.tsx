@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
+import QRCode from 'react-native-qrcode-svg';
 
 import {ElectrumWebSocketBackend} from '../../backend/ElectrumWebSocketBackend';
 import {AUSTRALIACASH_GENESIS_HASH} from '../../utils/australiacash';
@@ -448,6 +449,11 @@ const AustraliaCashWalletScreen: React.FC = () => {
               ))}
             </View>
             <Text style={styles.label}>Receive address</Text>
+            {address ? (
+              <View style={styles.qrWrap}>
+                <QRCode value={address} size={180} backgroundColor="#ffffff" color="#090d12" />
+              </View>
+            ) : null}
             <Text selectable style={styles.address}>{address || 'Deriving address…'}</Text>
             <View style={styles.row}>
               {renderButton('Copy address', copyAddress, !address)}
@@ -555,6 +561,7 @@ const styles = StyleSheet.create({
   networkButtonSelected: {backgroundColor: '#71511c'},
   networkButtonText: {color: '#e4e9ef', fontSize: 12, textTransform: 'capitalize'},
   label: {color: '#9aa6b4', fontSize: 12, textTransform: 'uppercase', marginTop: 10, marginBottom: 6, letterSpacing: 1},
+  qrWrap: {alignSelf: 'center', backgroundColor: '#fff', padding: 12, borderRadius: 10, marginVertical: 10},
   address: {color: '#fff', fontSize: 13, lineHeight: 20, backgroundColor: '#0d131b', borderRadius: 8, padding: 10},
   balance: {color: '#fff', fontSize: 28, fontWeight: '800'},
   muted: {color: '#8d9aa8', fontSize: 12, lineHeight: 18, marginTop: 6},
