@@ -273,7 +273,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
       await restoreWalletMnemonic(recoveryInput);
       await completeWalletSetup();
       setRecoveryInput('');
-      const firstAddress = await deriveStoredWalletAddress(network, 'bech32', false, 0);
+      const firstAddress = await deriveStoredWalletAddress(network, outputType, false, 0);
       setAddress(firstAddress.address);
       setMode('wallet');
     } catch (e) {
@@ -317,8 +317,12 @@ const AustraliaCashWalletScreen: React.FC = () => {
     setOutputType(nextOutputType);
     await setItem(outputTypeKey(network), nextOutputType);
     if (!backend) {
-      const nextAddress = await deriveStoredWalletAddress(network, nextOutputType, false, 0);
-      setAddress(nextAddress.address);
+      try {
+        const nextAddress = await deriveStoredWalletAddress(network, nextOutputType, false, 0);
+        setAddress(nextAddress.address);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
       return;
     }
     setBusy(true);
