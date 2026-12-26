@@ -134,10 +134,10 @@ export class AustraliaCashWalletService {
     return {balance, addresses, history, utxos};
   }
 
-  async send(
+  async prepareSend(
     recipients: TransactionRecipient[],
     targetBlocks = 2,
-  ): Promise<SignedTransaction & {broadcastTxid: string}> {
+  ): Promise<SignedTransaction> {
     const [mnemonic, summary, feeEstimate] = await Promise.all([
       getStoredWalletMnemonic(),
       this.getWalletSummary(),
@@ -148,7 +148,7 @@ export class AustraliaCashWalletService {
     const changeAddressIndex = this.readIndex(await getItem(changeKey));
     await setItem(changeKey, String(changeAddressIndex + 1));
 
-    const signed = await buildAndSignTransaction({
+    return buildAndSignTransaction({
       mnemonic,
       bip39Passphrase: this.bip39Passphrase,
       network: this.network,
@@ -159,9 +159,18 @@ export class AustraliaCashWalletService {
       changeAddressIndex,
       changeOutputType: this.outputType,
     });
+  }
 
-    // Only the signed raw transaction leaves the device.
-    const broadcastTxid = await this.backend.broadcastTransaction(signed.hex);
+  async broadcastPreparedTransaction(signed: SignedTransaction): Promise<string> {
+    return this.backend.broadcastTransaction(signed.hex);
+  }
+
+  async send(
+    recipients: TransactionRecipient[],
+    targetBlocks = 2,
+  ): Promise<SignedTransaction & {broadcastTxid: string}> {
+    const signed = await this.prepareSend(recipients, targetBlocks);
+    const broadcastTxid = await this.broadcastPreparedTransaction(signed);
     return {...signed, broadcastTxid};
   }
 
