@@ -168,7 +168,14 @@ export class AustraliaCashWalletService {
   }
 
   async broadcastPreparedTransaction(signed: SignedTransaction): Promise<string> {
-    return this.backend.broadcastTransaction(signed.hex);
+    if (!/^[0-9a-f]{64}$/i.test(signed.txid) || !/^(?:[0-9a-f]{2})+$/i.test(signed.hex)) {
+      throw new Error('Prepared transaction is malformed');
+    }
+    const broadcastTxid = await this.backend.broadcastTransaction(signed.hex);
+    if (broadcastTxid.toLowerCase() !== signed.txid.toLowerCase()) {
+      throw new Error('Electrum broadcast transaction ID does not match the locally signed transaction');
+    }
+    return broadcastTxid.toLowerCase();
   }
 
   async send(
