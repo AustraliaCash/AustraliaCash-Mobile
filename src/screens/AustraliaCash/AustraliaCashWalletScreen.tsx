@@ -130,7 +130,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
     let versionLabel = selectedProvider === 'core-api' ? 'Core API' : '';
     try {
       if (selectedProvider === 'electrum') {
-        const {host, port} = parseElectrumEndpoint(url);\n        const electrum = new ElectrumTcpBackend(host, port, selectedNetwork);
+        const {host, port} = parseElectrumEndpoint(url);
+        const electrum = new ElectrumTcpBackend(host, port, selectedNetwork);
         nextBackend = electrum;
         await electrum.connect();
         const version = await electrum.getServerVersion();
