@@ -405,13 +405,21 @@ const AustraliaCashWalletScreen: React.FC = () => {
     try {
       const value = parseAUS(sendAmount);
       const signed = await walletService.prepareSend([{address: sendAddress.trim(), value}]);
+      const isMainnet = network === 'mainnet';
       Alert.alert(
-        'Review AUS transaction',
-        `Recipient: ${sendAddress.trim()}\\nAmount: ${formatAUS(value)} AUS\\nEstimated fee: ${formatAUS(signed.fee)} AUS\\n\\nVerify the recipient and amount before broadcasting. This transaction cannot be reversed.`,
+        isMainnet ? 'Review MAINNET transaction' : 'Review AUS transaction',
+        `Network: ${network.toUpperCase()}
+Recipient: ${sendAddress.trim()}
+Amount: ${formatAUS(value)} AUS
+Fee: ${formatAUS(signed.fee)} AUS
+Change: ${formatAUS(signed.change)} AUS
+Inputs: ${signed.inputCount}
+
+${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed.' : 'Verify the recipient and amount before broadcasting.'}`,
         [
           {text: 'Cancel', style: 'cancel'},
           {
-            text: 'Broadcast',
+            text: isMainnet ? 'Broadcast real AUS' : 'Broadcast',
             style: 'destructive',
             onPress: () => {
               broadcastPrepared(signed).catch(() => undefined);
