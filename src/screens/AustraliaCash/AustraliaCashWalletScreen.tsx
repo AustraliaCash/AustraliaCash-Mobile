@@ -634,7 +634,7 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
             <TextInput
               value={endpoint}
               onChangeText={setEndpoint}
-              placeholder={provider === 'electrum' ? 'VPS_PUBLIC_IP:50002' : 'https://api.your-domain'}
+              placeholder={provider === 'electrum' ? '207.148.87.64:50002' : 'https://api.your-domain'}
               placeholderTextColor="#7f8792"
               autoCapitalize="none"
               autoCorrect={false}
