@@ -50,8 +50,8 @@ target 'nexus' do
     if File.exist?(fmt_base)
       fmt_source = File.read(fmt_base)
       fmt_patched = fmt_source.gsub(
-        /#elif defined\\(__apple_build_version__\\) && __apple_build_version__ < 14000029L\\n#  define FMT_USE_CONSTEVAL 0[^\\n]*/,
-        "#elif defined(__apple_build_version__)\\n#  define FMT_USE_CONSTEVAL 0  // Xcode 26 workaround"
+        /#elif defined\(__apple_build_version__\) && __apple_build_version__ < 14000029L\n#  define FMT_USE_CONSTEVAL 0[^\n]*/,
+        "#elif defined(__apple_build_version__)\n#  define FMT_USE_CONSTEVAL 0  // Xcode 26 workaround"
       )
       if fmt_patched != fmt_source
         File.write(fmt_base, fmt_patched)
