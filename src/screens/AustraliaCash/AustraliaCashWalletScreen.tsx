@@ -626,7 +626,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
             <TextInput
               value={endpoint}
               onChangeText={setEndpoint}
-              placeholder={provider === 'electrum' ? 'electrum.your-domain:50002' : 'https://api.your-domain'}
+              placeholder={provider === 'electrum' ? 'VPS_PUBLIC_IP:50002' : 'https://api.your-domain'}
               placeholderTextColor="#7f8792"
               autoCapitalize="none"
               autoCorrect={false}
