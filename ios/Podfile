@@ -41,5 +41,23 @@ target 'nexus' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # Xcode 26 / Apple Clang 21 rejects fmt 11.0.2's consteval FMT_STRING
+    # implementation. React Native 0.83.1 pins this fmt version through
+    # RCT-Folly, so disable fmt's consteval path for Apple Clang until RN
+    # updates the bundled fmt dependency.
+    fmt_base = File.join(installer.sandbox.root, 'fmt', 'include', 'fmt', 'base.h')
+    if File.exist?(fmt_base)
+      fmt_source = File.read(fmt_base)
+      fmt_patched = fmt_source.gsub(
+        /#elif defined\\(__apple_build_version__\\) && __apple_build_version__ < 14000029L\\n#  define FMT_USE_CONSTEVAL 0[^\\n]*/,
+        "#elif defined(__apple_build_version__)\\n#  define FMT_USE_CONSTEVAL 0  // Xcode 26 workaround"
+      )
+      if fmt_patched != fmt_source
+        File.write(fmt_base, fmt_patched)
+      elsif !fmt_source.include?('Xcode 26 workaround')
+        raise 'Could not apply Xcode 26 fmt consteval workaround; fmt source layout changed'
+      end
+    end
   end
 end
