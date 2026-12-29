@@ -12,7 +12,7 @@ import {
 import Clipboard from '@react-native-clipboard/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 
-import {ElectrumWebSocketBackend} from '../../backend/ElectrumWebSocketBackend';
+import {ElectrumTcpBackend} from '../../backend/ElectrumTcpBackend';
 import {CoreApiBackend} from '../../backend/CoreApiBackend';
 import type {WalletBackend} from '../../backend/WalletBackend';
 import type {AustraliaCashOutputType} from '../../utils/derivation';
@@ -40,8 +40,20 @@ const outputTypeKey = (network: NetworkName) => `AUS_${network}_OUTPUT_TYPE`;
 const providerKey = (network: NetworkName) => `AUS_${network}_BACKEND_PROVIDER`;
 const endpointKey = (network: NetworkName, provider: ProviderName) =>
   provider === 'electrum'
-    ? `AUS_${network}_ELECTRUM_WSS`
+    ? `AUS_${network}_ELECTRUM_TCP_TLS`
     : `AUS_${network}_CORE_API_URL`;
+
+const parseElectrumEndpoint = (value: string): {host: string; port: number} => {
+  const match = value.trim().match(/^([a-zA-Z0-9.-]+):(\\d{1,5})$/);
+  if (!match) {
+    throw new Error('Enter Electrum as hostname:port, for example electrum.example.com:50002');
+  }
+  const port = Number(match[2]);
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
+    throw new Error('Electrum TLS port must be between 1 and 65535');
+  }
+  return {host: match[1], port};
+};
 
 const formatAUS = (satoshis: number): string =>
   (satoshis / 100000000).toFixed(8);
@@ -104,7 +116,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
   ) => {
     if (!url.trim()) {
       setError(selectedProvider === 'electrum'
-        ? 'Enter a WSS Electrum gateway URL first'
+        ? 'Enter an Electrum TCP/TLS host and port first'
         : 'Enter the HTTPS AustraliaCash API URL first');
       return;
     }
@@ -118,7 +130,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     let versionLabel = selectedProvider === 'core-api' ? 'Core API' : '';
     try {
       if (selectedProvider === 'electrum') {
-        const electrum = new ElectrumWebSocketBackend(url.trim(), selectedNetwork);
+        const {host, port} = parseElectrumEndpoint(url);\n        const electrum = new ElectrumTcpBackend(host, port, selectedNetwork);
         nextBackend = electrum;
         await electrum.connect();
         const version = await electrum.getServerVersion();
@@ -599,21 +611,21 @@ const AustraliaCashWalletScreen: React.FC = () => {
 
           <View style={styles.panel}>
             <Text style={styles.heading}>Blockchain connection</Text>
-            <Text style={styles.body}>Choose either an AUS Electrum-compatible WSS gateway or an authenticated HTTPS Core API gateway. Core RPC credentials must never be entered here.</Text>
+            <Text style={styles.body}>Connect directly to an AUS Electrum TCP/TLS listener, or use an authenticated HTTPS Core API gateway. Core RPC credentials must never be entered here.</Text>
             <View style={styles.networkButtons}>
               {(['electrum', 'core-api'] as ProviderName[]).map(item => (
                 <TouchableOpacity
                   key={item}
                   onPress={() => changeProvider(item)}
                   style={[styles.networkButton, provider === item && styles.networkButtonSelected]}>
-                  <Text style={styles.networkButtonText}>{item === 'electrum' ? 'Electrum WSS' : 'Core API'}</Text>
+                  <Text style={styles.networkButtonText}>{item === 'electrum' ? 'Electrum TCP/TLS' : 'Core API'}</Text>
                 </TouchableOpacity>
               ))}
             </View>
             <TextInput
               value={endpoint}
               onChangeText={setEndpoint}
-              placeholder={provider === 'electrum' ? 'wss://your-aus-electrum-gateway' : 'https://api.your-domain'}
+              placeholder={provider === 'electrum' ? 'electrum.your-domain:50002' : 'https://api.your-domain'}
               placeholderTextColor="#7f8792"
               autoCapitalize="none"
               autoCorrect={false}
