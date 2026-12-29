@@ -1,8 +1,9 @@
 diff --git a/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java b/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java
-index 75115700e46138a43b5c63c36bee88016bd6129e..0000000000000000000000000000000000000000 100644
+index 7511570..0000000 100644
 --- a/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java
 +++ b/node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketClient.java
-@@ -12,9 +12,12 @@ import java.net.InetSocketAddress;
+@@ -12,9 +12,12 @@
+ import java.net.InetSocketAddress;
  import java.net.Socket;
  import java.security.GeneralSecurityException;
  import java.util.Arrays;
