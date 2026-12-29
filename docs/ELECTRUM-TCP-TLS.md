@@ -114,7 +114,7 @@ openssl s_client \
 Then test an Electrum request:
 
 ```sh
-printf '%s\\n' '{"id":1,"method":"server.version","params":["AUS mobile","1.4"]}' | \
+printf '%s\n' '{"id":1,"method":"server.version","params":["AUS mobile","1.4"]}' | \
   openssl s_client -quiet \
     -connect <VPS_PUBLIC_IP>:50002 \
     -verify_ip <VPS_PUBLIC_IP> \
