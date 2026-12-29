@@ -22,23 +22,31 @@ const NETWORKS = {
 } as const;
 
 type PendingRequest = {
-  resolve: (value: any) => void;
+  resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
   timeout: ReturnType<typeof setTimeout>;
 };
 
+type PeerCertificate = {
+  subject?: {CN?: string};
+};
+
 type NativeTlsSocket = {
   on(event: string, listener: (...args: any[]) => void): NativeTlsSocket;
+  once(event: string, listener: (...args: any[]) => void): NativeTlsSocket;
   write(data: string): boolean;
   destroy(error?: Error): void;
+  getPeerCertificate(): PeerCertificate | null;
 };
 
 /**
- * Electrum JSON-RPC over native TCP with TLS.
+ * Direct Electrum JSON-RPC over native TCP/TLS.
  *
- * This connects directly to ElectrumX's ssl:// listener (normally port 50002).
- * TLS certificate validation is enabled and must never be disabled in a
- * production build. Use a DNS hostname covered by the server certificate.
+ * The platform TLS stack validates the certificate chain. iOS additionally
+ * validates the DNS peer name during TLS. Android's SSLSocket does not perform
+ * hostname verification automatically, so we fail closed unless the verified
+ * certificate's common name exactly matches the configured host. Wildcard
+ * common names are deliberately rejected.
  */
 export class ElectrumTcpBackend implements WalletBackend {
   readonly id = 'aus-electrum-tcp-tls';
@@ -57,7 +65,7 @@ export class ElectrumTcpBackend implements WalletBackend {
     private readonly requestTimeoutMs = 15000,
   ) {
     if (!host || /[/:\s]/.test(host)) {
-      throw new Error('Electrum TLS host must be a DNS hostname or IP address');
+      throw new Error('Electrum host must be a DNS hostname or IPv4 address without a scheme');
     }
     if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
       throw new Error('Invalid Electrum TLS port');
@@ -73,8 +81,12 @@ export class ElectrumTcpBackend implements WalletBackend {
     if (this.connectPromise) return this.connectPromise;
 
     this.connectPromise = new Promise<void>((resolve, reject) => {
+      let socket: NativeTlsSocket | null = null;
       let settled = false;
-      let socket: NativeTlsSocket;
+      const connectTimer = setTimeout(() => {
+        socket?.destroy();
+        finish(new Error('Timed out connecting to AustraliaCash Electrum TLS'));
+      }, this.requestTimeoutMs);
 
       const finish = (error?: Error) => {
         if (settled) return;
@@ -82,49 +94,63 @@ export class ElectrumTcpBackend implements WalletBackend {
         clearTimeout(connectTimer);
         this.connectPromise = null;
         if (error) {
+          socket?.destroy();
           if (this.socket === socket) this.socket = null;
           reject(error);
-        } else {
+        } else if (socket) {
           this.receiveBuffer = '';
+          this.socket = socket;
           resolve();
+        } else {
+          reject(new Error('Electrum TLS socket was not created'));
         }
       };
-
-      const connectTimer = setTimeout(() => {
-        socket.destroy();
-        finish(new Error('Timed out connecting to AustraliaCash Electrum TLS'));
-      }, this.requestTimeoutMs);
 
       try {
         socket = TcpSocket.connectTLS(
           {
             host: this.host,
             port: this.port,
-            servername: this.host,
-            rejectUnauthorized: true,
             connectTimeout: this.requestTimeoutMs,
+            reuseAddress: true,
           },
-          () => finish(),
+          () => {
+            try {
+              const certificate = socket?.getPeerCertificate();
+              const commonName = certificate?.subject?.CN?.trim().toLowerCase();
+              const expectedHost = this.host.trim().replace(/\.$/, '').toLowerCase();
+              if (!commonName || commonName !== expectedHost || commonName.includes('*')) {
+                finish(
+                  new Error(
+                    'Electrum TLS certificate identity does not exactly match the configured host',
+                  ),
+                );
+                return;
+              }
+              finish();
+            } catch (error) {
+              finish(error instanceof Error ? error : new Error(String(error)));
+            }
+          },
         ) as unknown as NativeTlsSocket;
-        this.socket = socket;
+
+        socket.on('data', data => {
+          this.handleData(data?.toString?.('utf8') ?? String(data));
+        });
+        socket.on('error', error => {
+          const failure = error instanceof Error ? error : new Error(String(error));
+          finish(failure);
+          this.rejectPending(failure);
+        });
+        socket.on('close', () => {
+          const failure = new Error('AustraliaCash Electrum TLS connection closed');
+          finish(failure);
+          if (this.socket === socket) this.socket = null;
+          this.rejectPending(failure);
+        });
       } catch (error) {
         finish(error instanceof Error ? error : new Error(String(error)));
-        return;
       }
-
-      socket.on('secureConnect', () => finish());
-      socket.on('data', data => this.handleData(data?.toString?.('utf8') ?? String(data)));
-      socket.on('error', error => {
-        const failure = error instanceof Error ? error : new Error(String(error));
-        finish(failure);
-        this.rejectPending(failure);
-      });
-      socket.on('close', () => {
-        const failure = new Error('AustraliaCash Electrum TLS connection closed');
-        finish(failure);
-        if (this.socket === socket) this.socket = null;
-        this.rejectPending(failure);
-      });
     });
 
     return this.connectPromise;
@@ -138,7 +164,15 @@ export class ElectrumTcpBackend implements WalletBackend {
   }
 
   async getServerVersion(): Promise<[string, string]> {
-    return this.request('server.version', ['AustraliaCash-Mobile', '1.4']);
+    const result = await this.request('server.version', ['AustraliaCash-Mobile', '1.4']);
+    if (
+      !Array.isArray(result) ||
+      typeof result[0] !== 'string' ||
+      typeof result[1] !== 'string'
+    ) {
+      throw new Error('Electrum returned an invalid server.version response');
+    }
+    return [result[0], result[1]];
   }
 
   async getGenesisHash(): Promise<string> {
@@ -182,7 +216,7 @@ export class ElectrumTcpBackend implements WalletBackend {
         throw new Error('Electrum returned an invalid transaction hash');
       }
       return {
-        txid: item.tx_hash,
+        txid: item.tx_hash.toLowerCase(),
         height,
         confirmations: height > 0 && tip >= height ? tip - height + 1 : 0,
       };
@@ -202,7 +236,7 @@ export class ElectrumTcpBackend implements WalletBackend {
         throw new Error('Electrum returned an invalid UTXO transaction hash');
       }
       return {
-        txid: item.tx_hash,
+        txid: item.tx_hash.toLowerCase(),
         vout: this.requireInteger(item.tx_pos, 'UTXO output index'),
         value: this.requireInteger(item.value, 'UTXO value'),
         height: this.requireInteger(item.height, 'UTXO height'),
@@ -218,7 +252,7 @@ export class ElectrumTcpBackend implements WalletBackend {
     if (typeof raw !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(raw)) {
       throw new Error('Electrum returned invalid raw transaction data');
     }
-    return raw;
+    return raw.toLowerCase();
   }
 
   async estimateFee(targetBlocks: number): Promise<FeeEstimate> {
@@ -231,7 +265,7 @@ export class ElectrumTcpBackend implements WalletBackend {
       !Number.isFinite(btcPerKilobyte) ||
       btcPerKilobyte <= 0
     ) {
-      throw new Error('Electrum server has no usable fee estimate');
+      throw new Error('Electrum server has no usable fee estimate; refusing to guess a fee');
     }
     return {
       satoshisPerVbyte: Math.max(1, Math.ceil((btcPerKilobyte * 100000000) / 1000)),
@@ -247,7 +281,7 @@ export class ElectrumTcpBackend implements WalletBackend {
     if (typeof txid !== 'string' || !/^[0-9a-f]{64}$/i.test(txid)) {
       throw new Error('Electrum returned an invalid transaction ID');
     }
-    return txid;
+    return txid.toLowerCase();
   }
 
   private getScriptHash(address: string): string {
