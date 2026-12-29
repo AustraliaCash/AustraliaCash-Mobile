@@ -7,7 +7,7 @@ The initial mobile deployment uses the VPS **public IP address**, so no DNS reco
 ## Required server endpoint
 
 - ElectrumX TLS listener: TCP port `50002`
-- Wallet endpoint: `<VPS_PUBLIC_IP>:50002`
+- Wallet endpoint: `207.148.87.64:50002`
 - TLS certificate: publicly trusted certificate with the VPS public IP in its IP SAN
 - Keep ElectrumX admin RPC on localhost port `8000` and AustraliaCash Core RPC private.
 
@@ -29,7 +29,7 @@ The standalone method needs inbound TCP port `80` available during HTTP-01 valid
 sudo certbot certonly --staging \
   --preferred-profile shortlived \
   --standalone \
-  --ip-address <VPS_PUBLIC_IP>
+  --ip-address 207.148.87.64
 ```
 
 Once staging succeeds, request the publicly trusted certificate by repeating the command without `--staging`:
@@ -38,14 +38,14 @@ Once staging succeeds, request the publicly trusted certificate by repeating the
 sudo certbot certonly \
   --preferred-profile shortlived \
   --standalone \
-  --ip-address <VPS_PUBLIC_IP>
+  --ip-address 207.148.87.64
 ```
 
 Certbot currently obtains these IP certificates but does not automatically install them into ElectrumX. The certificate and key are normally stored under:
 
 ```text
-/etc/letsencrypt/live/<VPS_PUBLIC_IP>/fullchain.pem
-/etc/letsencrypt/live/<VPS_PUBLIC_IP>/privkey.pem
+/etc/letsencrypt/live/207.148.87.64/fullchain.pem
+/etc/letsencrypt/live/207.148.87.64/privkey.pem
 ```
 
 ## Make the certificate readable by ElectrumX
@@ -55,10 +55,10 @@ The ElectrumX systemd service runs as user `oem`, group `users`. Keep the privat
 ```sh
 sudo install -d -o root -g users -m 0750 /etc/electrumx/tls
 sudo install -o root -g users -m 0640 \
-  /etc/letsencrypt/live/<VPS_PUBLIC_IP>/fullchain.pem \
+  /etc/letsencrypt/live/207.148.87.64/fullchain.pem \
   /etc/electrumx/tls/fullchain.pem
 sudo install -o root -g users -m 0640 \
-  /etc/letsencrypt/live/<VPS_PUBLIC_IP>/privkey.pem \
+  /etc/letsencrypt/live/207.148.87.64/privkey.pem \
   /etc/electrumx/tls/privkey.pem
 ```
 
@@ -84,7 +84,7 @@ Add the following variables to the environment file loaded by the existing `elec
 
 ```ini
 SERVICES=tcp://:50001,ssl://:50002,rpc://
-REPORT_SERVICES=tcp://<VPS_PUBLIC_IP>:50001,ssl://<VPS_PUBLIC_IP>:50002
+REPORT_SERVICES=tcp://207.148.87.64:50001,ssl://207.148.87.64:50002
 SSL_CERTFILE=/etc/electrumx/tls/fullchain.pem
 SSL_KEYFILE=/etc/electrumx/tls/privkey.pem
 ```
@@ -106,8 +106,8 @@ Run this from a machine outside the VPS. The IP address must match the certifica
 
 ```sh
 openssl s_client \
-  -connect <VPS_PUBLIC_IP>:50002 \
-  -verify_ip <VPS_PUBLIC_IP> \
+  -connect 207.148.87.64:50002 \
+  -verify_ip 207.148.87.64 \
   -verify_return_error
 ```
 
@@ -116,8 +116,8 @@ Then test an Electrum request:
 ```sh
 printf '%s\n' '{"id":1,"method":"server.version","params":["AUS mobile","1.4"]}' | \
   openssl s_client -quiet \
-    -connect <VPS_PUBLIC_IP>:50002 \
-    -verify_ip <VPS_PUBLIC_IP> \
+    -connect 207.148.87.64:50002 \
+    -verify_ip 207.148.87.64 \
     -verify_return_error
 ```
 
@@ -128,7 +128,7 @@ A valid response is JSON containing the ElectrumX server version and negotiated 
 In AustraliaCash Nexus, choose **Electrum TCP/TLS** and enter:
 
 ```text
-<VPS_PUBLIC_IP>:50002
+207.148.87.64:50002
 ```
 
 The client validates the CA chain and IP SAN on both platforms. Android's native TCP socket is patched to wrap the connected socket with the original peer IP and enable HTTPS endpoint identification before the TLS handshake. iOS validates the TLS peer IP. The app also checks the server's genesis hash against the selected AUS network before it enables wallet data operations.
