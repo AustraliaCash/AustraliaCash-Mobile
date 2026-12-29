@@ -42,11 +42,10 @@ type NativeTlsSocket = {
 /**
  * Direct Electrum JSON-RPC over native TCP/TLS.
  *
- * The platform TLS stack validates the certificate chain. iOS additionally
- * validates the DNS peer name during TLS. Android's SSLSocket does not perform
- * hostname verification automatically, so we fail closed unless the verified
- * certificate's common name exactly matches the configured host. Wildcard
- * common names are deliberately rejected.
+ * The platform TLS stack validates the certificate chain and hostname. The
+ * Android TCP socket dependency is patched to set HTTPS endpoint identification
+ * and SNI before the TLS handshake. We also require a peer certificate after
+ * the handshake; there is no insecure or certificate-validation bypass.
  */
 export class ElectrumTcpBackend implements WalletBackend {
   readonly id = 'aus-electrum-tcp-tls';
@@ -117,14 +116,8 @@ export class ElectrumTcpBackend implements WalletBackend {
           () => {
             try {
               const certificate = socket?.getPeerCertificate();
-              const commonName = certificate?.subject?.CN?.trim().toLowerCase();
-              const expectedHost = this.host.trim().replace(/\.$/, '').toLowerCase();
-              if (!commonName || commonName !== expectedHost || commonName.includes('*')) {
-                finish(
-                  new Error(
-                    'Electrum TLS certificate identity does not exactly match the configured host',
-                  ),
-                );
+              if (!certificate) {
+                finish(new Error('Electrum TLS peer did not present a verifiable certificate'));
                 return;
               }
               finish();
