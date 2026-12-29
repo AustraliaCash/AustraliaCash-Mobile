@@ -14,7 +14,7 @@ index 0000000..0000000 100644
 +import javax.net.ssl.SNIHostName;
  import javax.net.ssl.SSLSocket;
  import javax.net.ssl.SSLSocketFactory;
-@@ -68,4 +71,15 @@ class TcpSocketClient extends TcpSocket {
+@@ -68,4 +71,16 @@ class TcpSocketClient extends TcpSocket {
          final int connectTimeout = options.hasKey("connectTimeout") ? options.getInt("connectTimeout") : 0; 
          socket.connect(new InetSocketAddress(remoteInetAddress, port), connectTimeout);
 -        if (socket instanceof SSLSocket) ((SSLSocket) socket).startHandshake();
