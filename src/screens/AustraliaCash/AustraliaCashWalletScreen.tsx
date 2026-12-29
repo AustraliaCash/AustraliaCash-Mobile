@@ -44,7 +44,7 @@ const endpointKey = (network: NetworkName, provider: ProviderName) =>
     : `AUS_${network}_CORE_API_URL`;
 
 const parseElectrumEndpoint = (value: string): {host: string; port: number} => {
-  const match = value.trim().match(/^([a-zA-Z0-9.-]+):(\\d{1,5})$/);
+  const match = value.trim().match(/^([a-zA-Z0-9.-]+):(\d{1,5})$/);
   if (!match) {
     throw new Error('Enter Electrum as hostname:port, for example electrum.example.com:50002');
   }
