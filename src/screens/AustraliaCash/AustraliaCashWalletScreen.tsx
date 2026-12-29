@@ -668,8 +668,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
               keyboardType="decimal-pad"
               style={styles.input}
             />
-            {renderButton('Review and broadcast', send, !walletService || network === 'mainnet' || outputType === 'bech32m' || !sendAddress.trim() || !sendAmount.trim())}
-            <Text style={styles.warning}>{network === 'mainnet' ? 'Mainnet is view-only in this experimental build. Sending is disabled.' : outputType === 'bech32m' ? 'Taproot spending is not yet enabled. Use another script type for spending.' : 'Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Only use testnet funds.'}</Text>
+            {renderButton('Review and broadcast', send, !walletService || outputType === 'bech32m' || !sendAddress.trim() || !sendAmount.trim())}
+            <Text style={styles.warning}>{outputType === 'bech32m' ? 'Taproot spending is not yet enabled. Use another script type for spending.' : network === 'mainnet' ? 'MAINNET: real AUS will be spent. Check the recipient, amount and fee carefully before confirming. Transactions cannot be reversed.' : 'Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Use testnet funds.'}</Text>
           </View>
 
           <View style={styles.panel}>
