@@ -2,11 +2,81 @@
 
 The mobile wallet connects directly to ElectrumX using newline-delimited Electrum JSON-RPC over native TCP with TLS. It does not use WebSockets or a proxy.
 
+The initial mobile deployment uses the VPS **public IP address**, so no DNS record is required. The certificate must contain that IP address as an IP Subject Alternative Name (SAN).
+
 ## Required server endpoint
 
-Use a DNS hostname with a publicly trusted TLS certificate. The certificate must contain that hostname in its Subject Alternative Name (SAN). Do not connect the wallet to the plain TCP listener or to the ElectrumX admin RPC listener.
+- ElectrumX TLS listener: TCP port `50002`
+- Wallet endpoint: `<VPS_PUBLIC_IP>:50002`
+- TLS certificate: publicly trusted certificate with the VPS public IP in its IP SAN
+- Keep ElectrumX admin RPC on localhost port `8000` and AustraliaCash Core RPC private.
 
-The default secure Electrum port is `50002`.
+Do not point the TLS client at the existing plain TCP listener on port `50001`.
+
+## Issue a publicly trusted certificate for the VPS IP
+
+Let's Encrypt now issues IP-address certificates using its `shortlived` profile. These certificates are valid for 160 hours (just over six days), so renewal must be automated. Certbot 5.3 or later supports IP certificates with the standalone plugin; Certbot 5.4 or later also supports webroot.
+
+Check the installed version:
+
+```sh
+certbot --version
+```
+
+The standalone method needs inbound TCP port `80` available during HTTP-01 validation. Test against staging first:
+
+```sh
+sudo certbot certonly --staging \
+  --preferred-profile shortlived \
+  --standalone \
+  --ip-address <VPS_PUBLIC_IP>
+```
+
+Once staging succeeds, request the publicly trusted certificate by repeating the command without `--staging`:
+
+```sh
+sudo certbot certonly \
+  --preferred-profile shortlived \
+  --standalone \
+  --ip-address <VPS_PUBLIC_IP>
+```
+
+Certbot currently obtains these IP certificates but does not automatically install them into ElectrumX. The certificate and key are normally stored under:
+
+```text
+/etc/letsencrypt/live/<VPS_PUBLIC_IP>/fullchain.pem
+/etc/letsencrypt/live/<VPS_PUBLIC_IP>/privkey.pem
+```
+
+## Make the certificate readable by ElectrumX
+
+The ElectrumX systemd service runs as user `oem`, group `users`. Keep the private key root-owned and group-readable only:
+
+```sh
+sudo install -d -o root -g users -m 0750 /etc/electrumx/tls
+sudo install -o root -g users -m 0640 \
+  /etc/letsencrypt/live/<VPS_PUBLIC_IP>/fullchain.pem \
+  /etc/electrumx/tls/fullchain.pem
+sudo install -o root -g users -m 0640 \
+  /etc/letsencrypt/live/<VPS_PUBLIC_IP>/privkey.pem \
+  /etc/electrumx/tls/privkey.pem
+```
+
+Add a Certbot deploy hook so every successful renewal copies the new files and restarts ElectrumX:
+
+```sh
+sudo tee /etc/letsencrypt/renewal-hooks/deploy/20-electrumx-tls >/dev/null <<'EOF'
+#!/bin/sh
+set -eu
+install -d -o root -g users -m 0750 /etc/electrumx/tls
+install -o root -g users -m 0640 "$CERTBOT_RENEWED_LINEAGE/fullchain.pem" /etc/electrumx/tls/fullchain.pem
+install -o root -g users -m 0640 "$CERTBOT_RENEWED_LINEAGE/privkey.pem" /etc/electrumx/tls/privkey.pem
+systemctl restart electrumx
+EOF
+sudo chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/20-electrumx-tls
+```
+
+Ensure the Certbot renewal timer is enabled. Do not rely on manually renewing a six-day certificate.
 
 ## ElectrumX configuration
 
@@ -14,49 +84,40 @@ Add the following variables to the environment file loaded by the existing `elec
 
 ```ini
 SERVICES=tcp://:50001,ssl://:50002,rpc://
-REPORT_SERVICES=tcp://<electrum-hostname>:50001,ssl://<electrum-hostname>:50002
+REPORT_SERVICES=tcp://<VPS_PUBLIC_IP>:50001,ssl://<VPS_PUBLIC_IP>:50002
 SSL_CERTFILE=/etc/electrumx/tls/fullchain.pem
 SSL_KEYFILE=/etc/electrumx/tls/privkey.pem
 ```
 
-Replace `<electrum-hostname>` with the DNS name that points to the ElectrumX server. If plain TCP should not be public, remove it from `REPORT_SERVICES` and bind the TCP listener to localhost instead. The RPC service must remain localhost-only.
+If plain TCP should not be public, remove it from `REPORT_SERVICES` and bind the TCP listener to localhost instead. The RPC service must remain localhost-only.
 
-The TLS certificate and private key must be readable by the ElectrumX service account. Keep the private key out of the repository and do not make it world-readable.
+Allow inbound TCP port `50002` in the VPS firewall and provider firewall. Port `80` must also be reachable while Certbot performs standalone HTTP-01 validation and during renewal.
 
-## Certificate and firewall
+Restart ElectrumX after changing its environment:
 
-1. Create a DNS A record for the chosen Electrum hostname pointing to the VPS public IP.
-2. Issue a CA-trusted certificate for that hostname (for example, with Let's Encrypt).
-3. Install the certificate chain and private key at the paths configured above. Ensure the ElectrumX service account can read them without exposing the private key to other users.
-4. Allow inbound TCP port `50002` in the VPS firewall and provider firewall.
-5. Restart ElectrumX after changing its environment:
-   ```sh
-   sudo systemctl restart electrumx
-   sudo systemctl status electrumx --no-pager
-   ```
-
-If the certificate is renewed, refresh the files used by ElectrumX and restart the service. Do not disable certificate validation in the mobile client to work around certificate or hostname errors.
+```sh
+sudo systemctl restart electrumx
+sudo systemctl status electrumx --no-pager
+```
 
 ## Verify TLS before using the wallet
 
-Run this from a machine outside the VPS:
+Run this from a machine outside the VPS. The IP address must match the certificate's IP SAN and verification must succeed:
 
 ```sh
 openssl s_client \
-  -connect <electrum-hostname>:50002 \
-  -servername <electrum-hostname> \
-  -verify_hostname <electrum-hostname> \
+  -connect <VPS_PUBLIC_IP>:50002 \
+  -verify_ip <VPS_PUBLIC_IP> \
   -verify_return_error
 ```
 
-The certificate chain and hostname verification must succeed. The endpoint should then accept a normal Electrum request:
+Then test an Electrum request:
 
 ```sh
-printf '%s\n' '{"id":1,"method":"server.version","params":["AUS mobile","1.4"]}' | \
+printf '%s\\n' '{"id":1,"method":"server.version","params":["AUS mobile","1.4"]}' | \
   openssl s_client -quiet \
-    -connect <electrum-hostname>:50002 \
-    -servername <electrum-hostname> \
-    -verify_hostname <electrum-hostname> \
+    -connect <VPS_PUBLIC_IP>:50002 \
+    -verify_ip <VPS_PUBLIC_IP> \
     -verify_return_error
 ```
 
@@ -67,10 +128,10 @@ A valid response is JSON containing the ElectrumX server version and negotiated 
 In AustraliaCash Nexus, choose **Electrum TCP/TLS** and enter:
 
 ```text
-<electrum-hostname>:50002
+<VPS_PUBLIC_IP>:50002
 ```
 
-The client validates the CA chain and hostname on both platforms. Android's native TLS socket is patched to enable HTTPS endpoint identification and SNI before the handshake; iOS uses the TLS peer hostname. The app also checks the server's genesis hash against the selected AUS network before it enables wallet data operations.
+The client validates the CA chain and IP SAN on both platforms. Android's native TCP socket is patched to wrap the connected socket with the original peer IP and enable HTTPS endpoint identification before the TLS handshake. iOS validates the TLS peer IP. The app also checks the server's genesis hash against the selected AUS network before it enables wallet data operations.
 
 ## Mainnet spending test
 
