@@ -27,16 +27,11 @@ type PendingRequest = {
   timeout: ReturnType<typeof setTimeout>;
 };
 
-type PeerCertificate = {
-  subject?: {CN?: string};
-};
-
 type NativeTlsSocket = {
   on(event: string, listener: (...args: any[]) => void): NativeTlsSocket;
   once(event: string, listener: (...args: any[]) => void): NativeTlsSocket;
   write(data: string): boolean;
   destroy(error?: Error): void;
-  getPeerCertificate(): PeerCertificate | null;
 };
 
 /**
@@ -52,6 +47,7 @@ export class ElectrumTcpBackend implements WalletBackend {
   readonly network: ElectrumTcpNetwork;
 
   private socket: NativeTlsSocket | null = null;
+  private connectingSocket: NativeTlsSocket | null = null;
   private connectPromise: Promise<void> | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, PendingRequest>();
@@ -76,8 +72,8 @@ export class ElectrumTcpBackend implements WalletBackend {
   }
 
   async connect(): Promise<void> {
-    if (this.socket) return;
     if (this.connectPromise) return this.connectPromise;
+    if (this.socket) return;
 
     this.connectPromise = new Promise<void>((resolve, reject) => {
       let socket: NativeTlsSocket | null = null;
@@ -92,6 +88,7 @@ export class ElectrumTcpBackend implements WalletBackend {
         settled = true;
         clearTimeout(connectTimer);
         this.connectPromise = null;
+        if (this.connectingSocket === socket) this.connectingSocket = null;
         if (error) {
           socket?.destroy();
           if (this.socket === socket) this.socket = null;
@@ -113,32 +110,26 @@ export class ElectrumTcpBackend implements WalletBackend {
             connectTimeout: this.requestTimeoutMs,
             reuseAddress: true,
           },
-          () => {
-            try {
-              const certificate = socket?.getPeerCertificate();
-              if (!certificate) {
-                finish(new Error('Electrum TLS peer did not present a verifiable certificate'));
-                return;
-              }
-              finish();
-            } catch (error) {
-              finish(error instanceof Error ? error : new Error(String(error)));
-            }
-          },
+          () => finish(),
         ) as unknown as NativeTlsSocket;
+        this.connectingSocket = socket;
 
         socket.on('data', data => {
           this.handleData(data?.toString?.('utf8') ?? String(data));
         });
         socket.on('error', error => {
           const failure = error instanceof Error ? error : new Error(String(error));
+          if (this.socket === socket) this.socket = null;
+          if (this.connectingSocket === socket) this.connectingSocket = null;
+          socket?.destroy();
           finish(failure);
           this.rejectPending(failure);
         });
         socket.on('close', () => {
           const failure = new Error('AustraliaCash Electrum TLS connection closed');
-          finish(failure);
           if (this.socket === socket) this.socket = null;
+          if (this.connectingSocket === socket) this.connectingSocket = null;
+          finish(failure);
           this.rejectPending(failure);
         });
       } catch (error) {
@@ -150,8 +141,9 @@ export class ElectrumTcpBackend implements WalletBackend {
   }
 
   close(): void {
-    const socket = this.socket;
+    const socket = this.socket ?? this.connectingSocket;
     this.socket = null;
+    this.connectingSocket = null;
     if (socket) socket.destroy();
     this.rejectPending(new Error('AustraliaCash Electrum connection closed by client'));
   }
