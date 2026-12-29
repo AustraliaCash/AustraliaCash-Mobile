@@ -13,7 +13,7 @@
     "lint": "eslint App.tsx src/backend src/screens/AustraliaCash src/wallet src/utils/australiacash.ts src/utils/derivation.ts src/utils/validate.ts",
     "start": "react-native start",
     "reset": "rm -rf node_modules && npm cache clean --force && rm -rf android/.gradle android/build && find . \\( -path './node_modules' -o -path './.git' \\) -prune -o -type d -name '.cxx' -exec rm -rf {} + 2>/dev/null && bun i",
-    "postinstall": "bunx patch-package",
+    "postinstall": "bunx patch-package && node scripts/patch-electrum-tcp.js",
     "pods": "cd ios && RCT_NEW_ARCH_ENABLED=1 RCT_HERMES_V1_ENABLED=1 pod install",
     "storybook-generate": "sb-rn-get-stories",
     "prepare": "husky",
