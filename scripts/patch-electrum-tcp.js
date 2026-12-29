@@ -22,7 +22,7 @@ if (!fs.existsSync(sourcePath)) {
 }
 
 let source = fs.readFileSync(sourcePath, 'utf8');
-const marker = 'sslParameters.setEndpointIdentificationAlgorithm("HTTPS");';
+const marker = 'sslSocketFactory.createSocket(socket, address, port, true)';
 if (source.includes(marker)) {
   process.exit(0);
 }
@@ -47,21 +47,41 @@ source = source.replace(
     sslImports,
 );
 
+const oldSocketSetup = `        if (tlsOptions != null) {
+            SSLSocketFactory ssf = getSSLSocketFactory(context, tlsOptions);
+            socket = ssf.createSocket();
+            ((SSLSocket) socket).setUseClientMode(true);
+        } else {
+            socket = new Socket();
+        }`;
+if (!source.includes(oldSocketSetup)) {
+  throw new Error('Unexpected react-native-tcp-socket socket setup; refusing to apply TLS patch');
+}
+source = source.replace(
+  oldSocketSetup,
+  `        SSLSocketFactory sslSocketFactory = null;
+        socket = new Socket();
+        if (tlsOptions != null) {
+            sslSocketFactory = getSSLSocketFactory(context, tlsOptions);
+        }`,
+);
+
 const oldHandshake = '        if (socket instanceof SSLSocket) ((SSLSocket) socket).startHandshake();';
 if (!source.includes(oldHandshake)) {
   throw new Error('Unexpected react-native-tcp-socket handshake; refusing to apply TLS patch');
 }
-const verifiedHandshake = `        if (socket instanceof SSLSocket) {
-            SSLSocket sslSocket = (SSLSocket) socket;
+const verifiedHandshake = `        if (sslSocketFactory != null) {
+            // Wrap the connected TCP socket with its original DNS peer name. This is
+            // required for SNI and certificate hostname verification on Android.
+            SSLSocket sslSocket = (SSLSocket) sslSocketFactory.createSocket(socket, address, port, true);
+            sslSocket.setUseClientMode(true);
             SSLParameters sslParameters = sslSocket.getSSLParameters();
-            // SSLSocket does not verify the peer hostname unless this is set.
-            // Enforce RFC-compliant hostname verification against certificate SANs.
             sslParameters.setEndpointIdentificationAlgorithm("HTTPS");
-            // Preserve the original DNS name for virtual hosting and certificate selection.
             if (!address.matches("^[0-9.]+$")) {
                 sslParameters.setServerNames(Collections.singletonList(new SNIHostName(address)));
             }
             sslSocket.setSSLParameters(sslParameters);
+            socket = sslSocket;
             sslSocket.startHandshake();
         }`;
 source = source.replace(oldHandshake, verifiedHandshake);
