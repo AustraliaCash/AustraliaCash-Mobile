@@ -40,7 +40,7 @@ export interface WalletBackend {
   getTipHeight(): Promise<number>;
   getGenesisHash(): Promise<string>;
   getBalance(address: string): Promise<WalletBalance>;
-  getHistory(address: string): Promise<WalletTransaction[]>;
+  getHistory(address: string, tipHeight?: number): Promise<WalletTransaction[]>;
   getUtxos(address: string): Promise<WalletUtxo[]>;
   getRawTransaction(txid: string): Promise<string>;
   estimateFee(targetBlocks: number): Promise<FeeEstimate>;
