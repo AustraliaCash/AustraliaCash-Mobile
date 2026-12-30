@@ -801,6 +801,6 @@ const styles = StyleSheet.create({
   error: {color: '#ff8a80', backgroundColor: '#3b1e22', borderRadius: 8, padding: 12, marginVertical: 8},
   spinner: {marginVertical: 12},
   footer: {color: '#6d7885', fontSize: 11, textAlign: 'center', marginTop: 14},
-});;
+});
 
 export default AustraliaCashWalletScreen;
