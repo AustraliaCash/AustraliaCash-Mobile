@@ -13,7 +13,6 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 
 import {ElectrumTcpBackend} from '../../backend/ElectrumTcpBackend';
-import {CoreApiBackend} from '../../backend/CoreApiBackend';
 import type {WalletBackend} from '../../backend/WalletBackend';
 import type {AustraliaCashOutputType} from '../../utils/derivation';
 import {AUSTRALIACASH_GENESIS_HASH} from '../../utils/australiacash';
@@ -68,6 +67,7 @@ const shortHash = (value: string) =>
 
 const AustraliaCashWalletScreen: React.FC = () => {
   const [mode, setMode] = useState<ScreenMode>('loading');
+  const [activeTab, setActiveTab] = useState<'home' | 'activity' | 'settings' | 'send' | 'receive'>('home');
   const [network] = useState<NetworkName>('mainnet');
   const [outputType, setOutputType] = useState<AustraliaCashOutputType>('bech32');
   const [phrase, setPhrase] = useState('');
@@ -480,72 +480,214 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
       )}
 
       {mode === 'wallet' && (
-        <>
-          <View style={styles.panel}>
-            <View style={styles.row}>
-              <Text style={styles.heading}>AustraliaCash</Text>
-              <View style={styles.networkPill}><Text style={styles.networkText}>MAINNET</Text></View>
+        <View style={styles.walletShell}>
+          <View style={styles.topBar}>
+            <View>
+              <Text style={styles.brand}>AUSTRALIACASH</Text>
+              <Text style={styles.subtitle}>Your money. Your control.</Text>
             </View>
-            <Text style={styles.muted}>Your self-custody AUS wallet</Text>
-            <Text style={styles.label}>Receive address</Text>
-            {address ? (
-              <View style={styles.qrWrap}>
-                <QRCode value={address} size={180} backgroundColor="#ffffff" color="#090d12" />
-              </View>
-            ) : null}
-            <Text selectable style={styles.address}>{address || 'Deriving address…'}</Text>
-            <View style={styles.row}>
-              {renderButton('Copy address', copyAddress, !address)}
-              {renderButton('New address', newReceiveAddress, !walletService)}
+            <View style={styles.networkPill}>
+              <View style={styles.onlineDot} />
+              <Text style={styles.networkText}>AUS MAINNET</Text>
             </View>
-            <Text style={styles.label}>Balance</Text>
-            <Text style={styles.balance}>{walletService ? `${formatAUS(balance.confirmed + balance.unconfirmed)} AUS` : 'Connecting…'}</Text>
-            <Text style={styles.muted}>{walletService ? `Confirmed: ${formatAUS(balance.confirmed)} · Pending: ${formatAUS(balance.unconfirmed)}` : 'Connecting securely to the AustraliaCash network…'}</Text>
           </View>
 
-          <View style={styles.panel}>
-            <Text style={styles.heading}>Send AUS</Text>
-            <TextInput
-              value={sendAddress}
-              onChangeText={setSendAddress}
-              placeholder="Recipient AUS address"
-              placeholderTextColor="#7f8792"
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.input}
-            />
-            <TextInput
-              value={sendAmount}
-              onChangeText={setSendAmount}
-              placeholder="Amount in AUS"
-              placeholderTextColor="#7f8792"
-              keyboardType="decimal-pad"
-              style={styles.input}
-            />
-            {renderButton('Review and broadcast', send, !walletService || outputType === 'bech32m' || !sendAddress.trim() || !sendAmount.trim())}
-            <Text style={styles.warning}>{outputType === 'bech32m' ? 'Taproot spending is not yet enabled. Use another script type for spending.' : network === 'mainnet' ? 'MAINNET: real AUS will be spent. Check the recipient, amount and fee carefully before confirming. Transactions cannot be reversed.' : 'Transactions are irreversible. Verify the destination and amount in the confirmation prompt. Use testnet funds.'}</Text>
-          </View>
-
-          <View style={styles.panel}>
-            <View style={styles.row}>
-              <Text style={styles.heading}>Recent transactions</Text>
-              {renderButton('Refresh', refreshWallet, !walletService)}
-            </View>
-            {!walletService ? (
-              <Text style={styles.muted}>Connect a backend to load transaction history.</Text>
-            ) : history.length === 0 ? (
-              <Text style={styles.muted}>No transaction history found for the scanned address range.</Text>
-            ) : history.slice(0, 12).map(tx => (
-              <View key={tx.txid} style={styles.transaction}>
-                <Text style={styles.transactionHash}>{shortHash(tx.txid)}</Text>
-                <Text style={styles.muted}>{tx.confirmations} confirmations · height {tx.height || 'unconfirmed'}</Text>
+          {activeTab === 'home' && (
+            <>
+              <View style={styles.heroCard}>
+                <Text style={styles.heroEyebrow}>TOTAL BALANCE</Text>
+                <Text style={styles.heroBalance}>{walletService ? formatAUS(balance.confirmed + balance.unconfirmed) : '—'}</Text>
+                <Text style={styles.heroCurrency}>AUS</Text>
+                <View style={styles.heroDivider} />
+                <View style={styles.balanceDetails}>
+                  <View>
+                    <Text style={styles.detailLabel}>AVAILABLE</Text>
+                    <Text style={styles.detailValue}>{formatAUS(balance.confirmed)} AUS</Text>
+                  </View>
+                  <View>
+                    <Text style={styles.detailLabel}>PENDING</Text>
+                    <Text style={styles.detailValue}>{formatAUS(balance.unconfirmed)} AUS</Text>
+                  </View>
+                </View>
               </View>
+
+              <View style={styles.actionRow}>
+                <TouchableOpacity style={styles.primaryAction} onPress={() => setActiveTab('send')}>
+                  <Text style={styles.actionIcon}>↑</Text>
+                  <Text style={styles.primaryActionText}>Send</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.secondaryAction} onPress={() => setActiveTab('receive')}>
+                  <Text style={styles.actionIcon}>↓</Text>
+                  <Text style={styles.secondaryActionText}>Receive</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Recent activity</Text>
+                <TouchableOpacity onPress={() => setActiveTab('activity')}>
+                  <Text style={styles.seeAll}>See all</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.listCard}>
+                {history.length === 0 ? (
+                  <View style={styles.emptyState}>
+                    <Text style={styles.emptyTitle}>Nothing here yet</Text>
+                    <Text style={styles.emptyText}>Your AUS transactions will appear here.</Text>
+                  </View>
+                ) : history.slice(0, 4).map(tx => (
+                  <View key={tx.txid} style={styles.activityRow}>
+                    <View style={styles.activityIcon}><Text style={styles.activityIconText}>↔</Text></View>
+                    <View style={styles.activityInfo}>
+                      <Text style={styles.activityTitle}>AUS transaction</Text>
+                      <Text style={styles.activitySub}>{tx.confirmations > 0 ? `${tx.confirmations} confirmations` : 'Unconfirmed'} · ${shortHash(tx.txid)}</Text>
+                    </View>
+                    <Text style={styles.activityAmount}>View</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
+          {activeTab === 'send' && (
+            <>
+              <Text style={styles.pageTitle}>Send AUS</Text>
+              <Text style={styles.pageSubtitle}>Send AustraliaCash to another wallet.</Text>
+              <View style={styles.formCard}>
+                <Text style={styles.formLabel}>RECIPIENT ADDRESS</Text>
+                <TextInput
+                  value={sendAddress}
+                  onChangeText={setSendAddress}
+                  placeholder="Enter AUS address"
+                  placeholderTextColor="#748092"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={styles.modernInput}
+                />
+                <Text style={styles.formLabel}>AMOUNT</Text>
+                <View style={styles.amountInputWrap}>
+                  <TextInput
+                    value={sendAmount}
+                    onChangeText={setSendAmount}
+                    placeholder="0.00000000"
+                    placeholderTextColor="#748092"
+                    keyboardType="decimal-pad"
+                    style={styles.amountInput}
+                  />
+                  <Text style={styles.amountCurrency}>AUS</Text>
+                </View>
+                <Text style={styles.availableText}>Available: {formatAUS(balance.confirmed)} AUS</Text>
+                {renderButton('Review transaction', send, !walletService || outputType === 'bech32m' || !sendAddress.trim() || !sendAmount.trim())}
+                <Text style={styles.warning}>{outputType === 'bech32m' ? 'Taproot spending is not yet enabled. Choose another address type in Settings.' : 'Check the recipient and amount carefully. Mainnet transactions cannot be reversed.'}</Text>
+              </View>
+            </>
+          )}
+
+          {activeTab === 'receive' && (
+            <>
+              <Text style={styles.pageTitle}>Receive AUS</Text>
+              <Text style={styles.pageSubtitle}>Share this address to receive AustraliaCash.</Text>
+              <View style={styles.receiveCard}>
+                <View style={styles.qrWrap}>
+                  {address ? <QRCode value={address} size={204} backgroundColor="#ffffff" color="#090d12" /> : <ActivityIndicator color="#d9a441" />}
+                </View>
+                <Text style={styles.receiveLabel}>YOUR AUS ADDRESS</Text>
+                <Text selectable style={styles.receiveAddress}>{address || 'Preparing address…'}</Text>
+                {renderButton('Copy address', copyAddress, !address)}
+                <TouchableOpacity onPress={newReceiveAddress} disabled={!walletService || busy} style={styles.newAddressButton}>
+                  <Text style={styles.newAddressText}>Generate a new address</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+
+          {activeTab === 'activity' && (
+            <>
+              <View style={styles.activityHeader}>
+                <View>
+                  <Text style={styles.pageTitle}>Activity</Text>
+                  <Text style={styles.pageSubtitle}>Your recent AUS transactions.</Text>
+                </View>
+                <TouchableOpacity onPress={refreshWallet} disabled={!walletService || busy} style={styles.refreshButton}>
+                  <Text style={styles.seeAll}>Refresh</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.listCard}>
+                {history.length === 0 ? (
+                  <View style={styles.emptyState}>
+                    <Text style={styles.emptyTitle}>No transactions yet</Text>
+                    <Text style={styles.emptyText}>When you send or receive AUS, activity will show here.</Text>
+                  </View>
+                ) : history.map(tx => (
+                  <View key={tx.txid} style={styles.activityRow}>
+                    <View style={styles.activityIcon}><Text style={styles.activityIconText}>↔</Text></View>
+                    <View style={styles.activityInfo}>
+                      <Text style={styles.activityTitle}>AUS transaction</Text>
+                      <Text style={styles.activitySub}>{tx.confirmations > 0 ? `${tx.confirmations} confirmations` : 'Unconfirmed'}</Text>
+                      <Text style={styles.activityHash}>{tx.txid}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
+          {activeTab === 'settings' && (
+            <>
+              <Text style={styles.pageTitle}>Settings</Text>
+              <Text style={styles.pageSubtitle}>Wallet preferences and security.</Text>
+              <View style={styles.settingsCard}>
+                <Text style={styles.settingsHeading}>Address format</Text>
+                <Text style={styles.settingsDescription}>Choose the address type used for new receive addresses.</Text>
+                {([
+                  ['bech32', 'Native SegWit', 'Recommended · AUS1 addresses'],
+                  ['legacy', 'Legacy', 'Traditional address format'],
+                  ['p2sh-segwit', 'Wrapped SegWit', 'Compatibility format'],
+                ] as [AustraliaCashOutputType, string, string][]).map(([value, title, description]) => (
+                  <TouchableOpacity key={value} onPress={() => changeOutputType(value)} style={styles.settingOption}>
+                    <View style={styles.settingCopy}>
+                      <Text style={styles.settingTitle}>{title}</Text>
+                      <Text style={styles.settingDescription}>{description}</Text>
+                    </View>
+                    <View style={[styles.radioOuter, outputType === value && styles.radioSelected]}>
+                      {outputType === value ? <View style={styles.radioInner} /> : null}
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.settingsCard}>
+                <Text style={styles.settingsHeading}>Network</Text>
+                <View style={styles.networkStatusRow}>
+                  <View style={styles.onlineDot} />
+                  <Text style={styles.settingTitle}>AustraliaCash Mainnet</Text>
+                  <Text style={styles.networkStatus}>{backend ? 'Connected' : 'Connecting'}</Text>
+                </View>
+                <Text style={styles.settingDescription}>Secure network connection is managed automatically.</Text>
+                {tipHeight !== null ? <Text style={styles.settingDescription}>Block height: {tipHeight.toLocaleString()}</Text> : null}
+              </View>
+              <View style={styles.settingsCard}>
+                <Text style={styles.settingsHeading}>Wallet security</Text>
+                <Text style={styles.settingsDescription}>Keep your recovery phrase somewhere safe. Anyone with it can access your funds.</Text>
+                <TouchableOpacity onPress={deleteWallet} style={styles.deleteButton}>
+                  <Text style={styles.dangerText}>Delete wallet from this device</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+
+          <View style={styles.bottomTabs}>
+            {([
+              ['home', '⌂', 'Home'],
+              ['activity', '↔', 'Activity'],
+              ['settings', '⚙', 'Settings'],
+            ] as ['home' | 'activity' | 'settings', string, string][]).map(([tab, symbol, label]) => (
+              <TouchableOpacity key={tab} onPress={() => setActiveTab(tab)} style={styles.bottomTab}>
+                <Text style={[styles.bottomTabIcon, activeTab === tab && styles.bottomTabActive]}>{symbol}</Text>
+                <Text style={[styles.bottomTabLabel, activeTab === tab && styles.bottomTabActive]}>{label}</Text>
+              </TouchableOpacity>
             ))}
           </View>
-          <TouchableOpacity onPress={deleteWallet} style={styles.secondaryButton}>
-            <Text style={styles.dangerText}>Delete wallet from this device</Text>
-          </TouchableOpacity>
-        </>
+          <Text style={styles.footer}>AustraliaCash · Self-custody wallet</Text>
+        </View>
       )}
 
       {!!error && <Text style={styles.error}>{error}</Text>}
