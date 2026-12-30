@@ -20,12 +20,34 @@ import {
 
 const DEFAULT_GAP_LIMIT = 20;
 
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  operation: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workers = Array.from(
+    {length: Math.min(Math.max(1, concurrency), items.length)},
+    async () => {
+      while (true) {
+        const index = nextIndex++;
+        if (index >= items.length) return;
+        results[index] = await operation(items[index], index);
+      }
+    },
+  );
+  await Promise.all(workers);
+  return results;
+}
+
 export interface WalletAddressRecord {
   address: string;
   index: number;
   internal: boolean;
   outputType: AustraliaCashOutputType;
   balance: WalletBalance;
+  history: WalletTransaction[];
 }
 
 export interface WalletSummary {
@@ -82,30 +104,24 @@ export class AustraliaCashWalletService {
   }
 
   async getWalletSummary(): Promise<WalletSummary> {
-    const [mnemonic, passphrase] = await Promise.all([
+    const [mnemonic, passphrase, tipHeight] = await Promise.all([
       getStoredWalletMnemonic(),
       this.getPassphrase(),
+      this.backend.getTipHeight(),
     ]);
     const masterKey = getAustraliaCashMasterKey(mnemonic, passphrase, this.network);
-    const addresses = [
-      ...(await this.scanBranch(masterKey, false)),
-      ...(await this.scanBranch(masterKey, true)),
-    ];
+    const [receive, change] = await Promise.all([
+      this.scanBranch(masterKey, false, tipHeight),
+      this.scanBranch(masterKey, true, tipHeight),
+    ]);
+    const addresses = [...receive, ...change];
 
     const historyByTxid = new Map<string, WalletTransaction>();
-    const utxos: SpendableUtxo[] = [];
     const balance: WalletBalance = {confirmed: 0, unconfirmed: 0};
-
     for (const record of addresses) {
       balance.confirmed += record.balance.confirmed;
       balance.unconfirmed += record.balance.unconfirmed;
-
-      const [history, addressUtxos] = await Promise.all([
-        this.backend.getHistory(record.address),
-        this.backend.getUtxos(record.address),
-      ]);
-
-      for (const tx of history) {
+      for (const tx of record.history) {
         const existing = historyByTxid.get(tx.txid);
         if (!existing) {
           historyByTxid.set(tx.txid, tx);
@@ -119,8 +135,14 @@ export class AustraliaCashWalletService {
           });
         }
       }
+    }
 
-      for (const utxo of addressUtxos) {
+    const utxoGroups = await mapWithConcurrency(addresses, 8, record =>
+      this.backend.getUtxos(record.address),
+    );
+    const utxos: SpendableUtxo[] = [];
+    addresses.forEach((record, index) => {
+      for (const utxo of utxoGroups[index]) {
         utxos.push({
           ...utxo,
           index: record.index,
@@ -128,14 +150,13 @@ export class AustraliaCashWalletService {
           outputType: record.outputType as SpendableUtxo['outputType'],
         });
       }
-    }
+    });
 
     const history = [...historyByTxid.values()].sort((a, b) => {
       if (a.height === 0 && b.height !== 0) return -1;
       if (b.height === 0 && a.height !== 0) return 1;
       return b.height - a.height;
     });
-
     return {balance, addresses, history, utxos};
   }
 
@@ -194,39 +215,56 @@ export class AustraliaCashWalletService {
   private async scanBranch(
     masterKey: ReturnType<typeof getAustraliaCashMasterKey>,
     internal: boolean,
+    tipHeight: number,
   ): Promise<WalletAddressRecord[]> {
     const records: WalletAddressRecord[] = [];
     let gap = 0;
+    let index = 0;
     const allocatedIndex = this.readIndex(await getItem(this.indexKey(internal)));
+    const batchSize = 8;
 
-    // Always scan through every address index explicitly allocated by the app,
-    // then continue for a full gap limit to discover external wallet activity.
-    for (let index = 0; (gap < this.gapLimit || index < allocatedIndex) && index < 10000; index++) {
-      const address = deriveAustraliaCashAddress(
-        masterKey,
-        this.network,
-        this.outputType,
-        internal,
-        index,
-      ).address;
-
-      const history = await this.backend.getHistory(address);
-      if (history.length === 0) {
-        gap++;
-        continue;
+    while ((gap < this.gapLimit || index < allocatedIndex) && index < 10000) {
+      const batch: {address: string; index: number}[] = [];
+      for (let count = 0; count < batchSize && index < 10000; count++, index++) {
+        if (gap >= this.gapLimit && index >= allocatedIndex) break;
+        batch.push({
+          address: deriveAustraliaCashAddress(
+            masterKey, this.network, this.outputType, internal, index,
+          ).address,
+          index,
+        });
       }
+      if (batch.length === 0) break;
 
-      gap = 0;
-      const balance = await this.backend.getBalance(address);
-      records.push({
-        address,
-        index,
-        internal,
-        outputType: this.outputType,
-        balance,
-      });
+      const histories = await mapWithConcurrency(batch, 8, item =>
+        this.backend.getHistory(item.address, tipHeight),
+      );
+      const used = batch
+        .map((item, position) => ({...item, history: histories[position]}))
+        .filter(item => item.history.length > 0);
+      const balances = await mapWithConcurrency(used, 8, item =>
+        this.backend.getBalance(item.address),
+      );
+      const balanceByIndex = new Map(used.map((item, position) => [item.index, balances[position]]));
+
+      for (let position = 0; position < batch.length; position++) {
+        const item = batch[position];
+        const history = histories[position];
+        if (history.length === 0) {
+          gap++;
+          continue;
+        }
+        gap = 0;
+        records.push({
+          address: item.address,
+          index: item.index,
+          internal,
+          outputType: this.outputType,
+          balance: balanceByIndex.get(item.index)!,
+          history,
+        });
+      }
     }
-
     return records;
   }
 
