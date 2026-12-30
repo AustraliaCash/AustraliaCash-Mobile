@@ -393,8 +393,12 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.brand}>AUSTRALIACASH</Text>
-      <Text style={styles.subtitle}>Self-custody mobile wallet</Text>
+      {mode !== 'wallet' && (
+        <>
+          <Text style={styles.brand}>AUSTRALIACASH</Text>
+          <Text style={styles.subtitle}>Self-custody mobile wallet</Text>
+        </>
+      )}
 
       {mode === 'welcome' && (
         <View style={styles.panel}>
@@ -475,8 +479,8 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
               <Text style={styles.subtitle}>Your money. Your control.</Text>
             </View>
             <View style={styles.networkPill}>
-              <View style={styles.onlineDot} />
-              <Text style={styles.networkText}>AUS MAINNET</Text>
+              <View style={[styles.onlineDot, !backend && styles.offlineDot]} />
+              <Text style={styles.networkText}>{backend ? 'AUS MAINNET' : 'CONNECTING'}</Text>
             </View>
           </View>
 
@@ -538,6 +542,9 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
 
           {activeTab === 'send' && (
             <>
+              <TouchableOpacity onPress={() => setActiveTab('home')} style={styles.backLink}>
+                <Text style={styles.seeAll}>← Wallet</Text>
+              </TouchableOpacity>
               <Text style={styles.pageTitle}>Send AUS</Text>
               <Text style={styles.pageSubtitle}>Send AustraliaCash to another wallet.</Text>
               <View style={styles.formCard}>
@@ -572,6 +579,9 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
 
           {activeTab === 'receive' && (
             <>
+              <TouchableOpacity onPress={() => setActiveTab('home')} style={styles.backLink}>
+                <Text style={styles.seeAll}>← Wallet</Text>
+              </TouchableOpacity>
               <Text style={styles.pageTitle}>Receive AUS</Text>
               <Text style={styles.pageSubtitle}>Share this address to receive AustraliaCash.</Text>
               <View style={styles.receiveCard}>
@@ -694,6 +704,8 @@ const styles = StyleSheet.create({
   subtitle: {color: '#929eae', fontSize: 12, marginTop: 5},
   networkPill: {flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#17251f', borderRadius: 20, paddingHorizontal: 11, paddingVertical: 8},
   onlineDot: {width: 7, height: 7, borderRadius: 4, backgroundColor: '#59c78b'},
+  offlineDot: {backgroundColor: '#e2b458'},
+  backLink: {marginBottom: 13, alignSelf: 'flex-start'},
   networkText: {color: '#9dd9b8', fontSize: 10, fontWeight: '800', letterSpacing: 0.6},
   heroCard: {backgroundColor: '#17212c', borderRadius: 22, padding: 23, borderWidth: 1, borderColor: '#2b3948', marginBottom: 17},
   heroEyebrow: {color: '#9aa8b8', fontSize: 11, fontWeight: '700', letterSpacing: 1.5},
