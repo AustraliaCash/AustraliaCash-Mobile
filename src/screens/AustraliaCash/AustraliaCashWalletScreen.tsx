@@ -34,6 +34,30 @@ type NetworkName = 'mainnet';
 type ScreenMode = 'loading' | 'welcome' | 'backup' | 'restore' | 'wallet';
 
 const outputTypeKey = (network: NetworkName) => `AUS_${network}_OUTPUT_TYPE`;
+const walletCacheKey = (network: NetworkName, outputType: AustraliaCashOutputType) =>
+  `AUS_${network}_${outputType}_WALLET_CACHE_V1`;
+
+interface WalletDisplayCache {
+  version: 1;
+  savedAt: number;
+  balance: {confirmed: number; unconfirmed: number};
+  history: WalletSummary['history'];
+  address: string;
+  tipHeight: number | null;
+}
+
+const isWalletDisplayCache = (value: unknown): value is WalletDisplayCache => {
+  if (!value || typeof value !== 'object') return false;
+  const cache = value as Partial<WalletDisplayCache>;
+  return cache.version === 1 &&
+    typeof cache.savedAt === 'number' &&
+    !!cache.balance &&
+    typeof cache.balance.confirmed === 'number' &&
+    typeof cache.balance.unconfirmed === 'number' &&
+    Array.isArray(cache.history) &&
+    typeof cache.address === 'string' &&
+    (cache.tipHeight === null || typeof cache.tipHeight === 'number');
+};
 const formatAUS = (satoshis: number): string =>
   (satoshis / 100000000).toFixed(8);
 
@@ -75,12 +99,21 @@ const AustraliaCashWalletScreen: React.FC = () => {
 
   const loadSummary = useCallback(async (service: AustraliaCashWalletService) => {
     const summary = await service.getWalletSummary();
-    const receiveAddress = await service.getNewReceiveAddress();
     setBalance(summary.balance);
     setHistory(summary.history);
-    setAddress(receiveAddress);
+    // The receive address is allocated separately. Refreshing the wallet must
+    // never consume another unused address.
+    const cache: WalletDisplayCache = {
+      version: 1,
+      savedAt: Date.now(),
+      balance: summary.balance,
+      history: summary.history,
+      address,
+      tipHeight,
+    };
+    await setItem(walletCacheKey(network, outputType), JSON.stringify(cache));
     return summary;
-  }, []);
+  }, [address, network, outputType, tipHeight]);
 
   const connectBackend = useCallback(async () => {
     if (backendRef.current) return;
@@ -147,6 +180,22 @@ const AustraliaCashWalletScreen: React.FC = () => {
         const hasWallet = await hasStoredWalletMnemonic();
         if (!active) return;
         setOutputType(selectedOutputType);
+        if (hasWallet) {
+          const cachedValue = await getItem(walletCacheKey('mainnet', selectedOutputType));
+          if (cachedValue) {
+            try {
+              const parsed: unknown = JSON.parse(cachedValue);
+              if (isWalletDisplayCache(parsed)) {
+                setBalance(parsed.balance);
+                setHistory(parsed.history);
+                if (parsed.address) setAddress(parsed.address);
+                setTipHeight(parsed.tipHeight);
+              }
+            } catch {
+              // A corrupt or obsolete display cache is ignored; Electrum rebuilds it.
+            }
+          }
+        }
         if (!hasWallet) {
           setMode('welcome');
           return;
@@ -158,9 +207,12 @@ const AustraliaCashWalletScreen: React.FC = () => {
           setMode('backup');
           return;
         }
-        const firstAddress = await deriveStoredWalletAddress('mainnet', selectedOutputType, false, 0);
+        const cachedAddress = await getItem(walletCacheKey('mainnet', selectedOutputType));
         if (!active) return;
-        setAddress(firstAddress.address);
+        if (!cachedAddress) {
+          const firstAddress = await deriveStoredWalletAddress('mainnet', selectedOutputType, false, 0);
+          setAddress(firstAddress.address);
+        }
         setMode('wallet');
       } catch (e) {
         if (active) {
