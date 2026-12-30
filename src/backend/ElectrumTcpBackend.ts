@@ -188,10 +188,10 @@ export class ElectrumTcpBackend implements WalletBackend {
     };
   }
 
-  async getHistory(address: string): Promise<WalletTransaction[]> {
+  async getHistory(address: string, knownTipHeight?: number): Promise<WalletTransaction[]> {
     const [history, tip] = await Promise.all([
       this.request('blockchain.scripthash.get_history', [this.getScriptHash(address)]),
-      this.getTipHeight(),
+      knownTipHeight === undefined ? this.getTipHeight() : Promise.resolve(knownTipHeight),
     ]);
     if (!Array.isArray(history)) throw new Error('Electrum returned invalid address history');
 
