@@ -30,22 +30,10 @@ import {
 } from '../../wallet/WalletVault';
 import {getItem, setItem} from '../../utils/keychain';
 
-type NetworkName = 'mainnet' | 'testnet';
+type NetworkName = 'mainnet';
 type ScreenMode = 'loading' | 'welcome' | 'backup' | 'restore' | 'wallet';
 
 const outputTypeKey = (network: NetworkName) => `AUS_${network}_OUTPUT_TYPE`;
-const parseElectrumEndpoint = (value: string): {host: string; port: number} => {
-  const match = value.trim().match(/^([a-zA-Z0-9.-]+):(\d{1,5})$/);
-  if (!match) {
-    throw new Error('Enter Electrum as hostname:port, for example electrum.example.com:50002');
-  }
-  const port = Number(match[2]);
-  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
-    throw new Error('Electrum TLS port must be between 1 and 65535');
-  }
-  return {host: match[1], port};
-};
-
 const formatAUS = (satoshis: number): string =>
   (satoshis / 100000000).toFixed(8);
 
