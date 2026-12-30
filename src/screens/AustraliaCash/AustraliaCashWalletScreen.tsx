@@ -77,7 +77,6 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [balance, setBalance] = useState({confirmed: 0, unconfirmed: 0});
   const [history, setHistory] = useState<WalletSummary['history']>([]);
   const [tipHeight, setTipHeight] = useState<number | null>(null);
-  const [serverVersion, setServerVersion] = useState('');
   const [sendAddress, setSendAddress] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [backend, setBackend] = useState<WalletBackend | null>(null);
@@ -85,7 +84,6 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [walletService, setWalletService] = useState<AustraliaCashWalletService | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [status, setStatus] = useState('Connecting securely');
 
   const loadSummary = useCallback(async (service: AustraliaCashWalletService) => {
     const summary = await service.getWalletSummary();
@@ -105,7 +103,6 @@ const AustraliaCashWalletScreen: React.FC = () => {
       const electrum = new ElectrumTcpBackend('207.148.87.64', 50002, 'mainnet');
       nextBackend = electrum;
       await electrum.connect();
-      const version = await electrum.getServerVersion();
       const genesisHash = await electrum.getGenesisHash();
       if (genesisHash !== AUSTRALIACASH_GENESIS_HASH.mainnet) {
         throw new Error('The AustraliaCash server returned an unexpected blockchain identity');
@@ -116,13 +113,10 @@ const AustraliaCashWalletScreen: React.FC = () => {
       backendRef.current = electrum;
       setBackend(electrum);
       setWalletService(service);
-      setServerVersion(Array.isArray(version) ? String(version[0]) : 'Electrum');
       setTipHeight(tip);
-      setStatus('Securely connected');
     } catch (e) {
       nextBackend?.close?.();
       setError(e instanceof Error ? e.message : String(e));
-      setStatus('Reconnecting');
     } finally {
       setBusy(false);
     }
@@ -138,14 +132,20 @@ const AustraliaCashWalletScreen: React.FC = () => {
         loadSummary(walletService),
       ]);
       setTipHeight(tip);
-      setStatus('Connected');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      setStatus('Refresh failed');
     } finally {
       setBusy(false);
     }
   }, [walletService, backend, loadSummary]);
+
+  useEffect(() => {
+    if (mode !== 'wallet' || !walletService || !backend) return;
+    const refreshTimer = setInterval(() => {
+      refreshWallet().catch(() => undefined);
+    }, 60000);
+    return () => clearInterval(refreshTimer);
+  }, [mode, walletService, backend, refreshWallet]);
 
   useEffect(() => {
     let active = true;
