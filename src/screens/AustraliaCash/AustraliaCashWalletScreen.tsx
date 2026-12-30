@@ -207,9 +207,20 @@ const AustraliaCashWalletScreen: React.FC = () => {
           setMode('backup');
           return;
         }
-        const cachedAddress = await getItem(walletCacheKey('mainnet', selectedOutputType));
+        const cachedAddressValue = await getItem(walletCacheKey('mainnet', selectedOutputType));
+        let cachedAddress = '';
+        if (cachedAddressValue) {
+          try {
+            const parsed: unknown = JSON.parse(cachedAddressValue);
+            if (isWalletDisplayCache(parsed)) cachedAddress = parsed.address;
+          } catch {
+            // Ignore an unreadable cache and derive the first address below.
+          }
+        }
         if (!active) return;
-        if (!cachedAddress) {
+        if (cachedAddress) {
+          setAddress(cachedAddress);
+        } else {
           const firstAddress = await deriveStoredWalletAddress('mainnet', selectedOutputType, false, 0);
           setAddress(firstAddress.address);
         }
@@ -323,7 +334,17 @@ const AustraliaCashWalletScreen: React.FC = () => {
     if (!walletService) return;
     setBusy(true);
     try {
-      setAddress(await walletService.getNewReceiveAddress());
+      const nextAddress = await walletService.getNewReceiveAddress();
+      setAddress(nextAddress);
+      const cache: WalletDisplayCache = {
+        version: 1,
+        savedAt: Date.now(),
+        balance,
+        history,
+        address: nextAddress,
+        tipHeight,
+      };
+      await setItem(walletCacheKey(network, outputType), JSON.stringify(cache));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
