@@ -32,17 +32,9 @@ import {
 import {getItem, setItem} from '../../utils/keychain';
 
 type NetworkName = 'mainnet' | 'testnet';
-type ProviderName = 'electrum' | 'core-api';
 type ScreenMode = 'loading' | 'welcome' | 'backup' | 'restore' | 'wallet';
 
-const NETWORK_KEY = 'AUS_SELECTED_NETWORK';
 const outputTypeKey = (network: NetworkName) => `AUS_${network}_OUTPUT_TYPE`;
-const providerKey = (network: NetworkName) => `AUS_${network}_BACKEND_PROVIDER`;
-const endpointKey = (network: NetworkName, provider: ProviderName) =>
-  provider === 'electrum'
-    ? `AUS_${network}_ELECTRUM_TCP_TLS`
-    : `AUS_${network}_CORE_API_URL`;
-
 const parseElectrumEndpoint = (value: string): {host: string; port: number} => {
   const match = value.trim().match(/^([a-zA-Z0-9.-]+):(\d{1,5})$/);
   if (!match) {
@@ -76,11 +68,8 @@ const shortHash = (value: string) =>
 
 const AustraliaCashWalletScreen: React.FC = () => {
   const [mode, setMode] = useState<ScreenMode>('loading');
-  const [network, setNetwork] = useState<NetworkName>('testnet');
-  const [endpoint, setEndpoint] = useState('');
-  const [provider, setProvider] = useState<ProviderName>('electrum');
+  const [network] = useState<NetworkName>('mainnet');
   const [outputType, setOutputType] = useState<AustraliaCashOutputType>('bech32');
-  const [apiToken, setApiToken] = useState('');
   const [phrase, setPhrase] = useState('');
   const [bip39Passphrase, setBip39Passphrase] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
@@ -96,7 +85,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [walletService, setWalletService] = useState<AustraliaCashWalletService | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [status, setStatus] = useState('No blockchain backend connected');
+  const [status, setStatus] = useState('Connecting securely');
 
   const loadSummary = useCallback(async (service: AustraliaCashWalletService) => {
     const summary = await service.getWalletSummary();
@@ -107,71 +96,37 @@ const AustraliaCashWalletScreen: React.FC = () => {
     return summary;
   }, []);
 
-  const connectBackend = useCallback(async (
-    url = endpoint,
-    selectedNetwork = network,
-    selectedProvider = provider,
-    selectedOutputType = outputType,
-    token = apiToken,
-  ) => {
-    if (!url.trim()) {
-      setError(selectedProvider === 'electrum'
-        ? 'Enter an Electrum TCP/TLS host and port first'
-        : 'Enter the HTTPS AustraliaCash API URL first');
-      return;
-    }
+  const connectBackend = useCallback(async () => {
+    if (backendRef.current) return;
     setBusy(true);
     setError('');
-    backendRef.current?.close?.();
-    backendRef.current = null;
-    setBackend(null);
-    setWalletService(null);
     let nextBackend: WalletBackend | null = null;
-    let versionLabel = selectedProvider === 'core-api' ? 'Core API' : '';
     try {
-      if (selectedProvider === 'electrum') {
-        const {host, port} = parseElectrumEndpoint(url);
-        const electrum = new ElectrumTcpBackend(host, port, selectedNetwork);
-        nextBackend = electrum;
-        await electrum.connect();
-        const version = await electrum.getServerVersion();
-        versionLabel = Array.isArray(version) ? String(version[0]) : 'Electrum compatible';
-      } else {
-        nextBackend = new CoreApiBackend(url.trim(), selectedNetwork, token);
+      const electrum = new ElectrumTcpBackend('207.148.87.64', 50002, 'mainnet');
+      nextBackend = electrum;
+      await electrum.connect();
+      const version = await electrum.getServerVersion();
+      const genesisHash = await electrum.getGenesisHash();
+      if (genesisHash !== AUSTRALIACASH_GENESIS_HASH.mainnet) {
+        throw new Error('The AustraliaCash server returned an unexpected blockchain identity');
       }
-
-      if (!nextBackend) throw new Error('Unable to initialize the selected wallet backend');
-      const backendForWallet = nextBackend;
-      const genesisHash = await backendForWallet.getGenesisHash();
-      const expectedGenesisHash = AUSTRALIACASH_GENESIS_HASH[selectedNetwork];
-      if (!expectedGenesisHash || genesisHash !== expectedGenesisHash) {
-        throw new Error('The configured endpoint is not the selected AustraliaCash chain');
-      }
-      const tip = await backendForWallet.getTipHeight();
-      const service = new AustraliaCashWalletService(
-        backendForWallet,
-        selectedNetwork,
-        selectedOutputType,
-      );
+      const tip = await electrum.getTipHeight();
+      const service = new AustraliaCashWalletService(electrum, 'mainnet', outputType);
       await loadSummary(service);
-      await setItem(endpointKey(selectedNetwork, selectedProvider), url.trim());
-      await setItem(providerKey(selectedNetwork), selectedProvider);
-      backendRef.current = backendForWallet;
-      setBackend(backendForWallet);
+      backendRef.current = electrum;
+      setBackend(electrum);
       setWalletService(service);
-      setEndpoint(url.trim());
-      setProvider(selectedProvider);
-      setServerVersion(versionLabel);
+      setServerVersion(Array.isArray(version) ? String(version[0]) : 'Electrum');
       setTipHeight(tip);
-      setStatus('Connected');
+      setStatus('Securely connected');
     } catch (e) {
       nextBackend?.close?.();
       setError(e instanceof Error ? e.message : String(e));
-      setStatus('Connection failed');
+      setStatus('Reconnecting');
     } finally {
       setBusy(false);
     }
-  }, [endpoint, network, provider, outputType, apiToken, loadSummary]);
+  }, [outputType, loadSummary]);
 
   const refreshWallet = useCallback(async () => {
     if (!walletService || !backend) return;
@@ -196,32 +151,18 @@ const AustraliaCashWalletScreen: React.FC = () => {
     let active = true;
     const initialize = async () => {
       try {
-        const savedNetwork = await getItem(NETWORK_KEY);
-        const selectedNetwork: NetworkName =
-          savedNetwork === 'mainnet'
-            ? savedNetwork
-            : 'testnet';
-        const savedProvider = (await getItem(providerKey(selectedNetwork))) === 'core-api' ? 'core-api' : 'electrum';
-        const savedOutputTypeValue = await getItem(outputTypeKey(selectedNetwork));
+        const savedOutputTypeValue = await getItem(outputTypeKey('mainnet'));
         const selectedOutputType: AustraliaCashOutputType =
           savedOutputTypeValue === 'legacy' || savedOutputTypeValue === 'p2sh-segwit' || savedOutputTypeValue === 'bech32m'
             ? savedOutputTypeValue
             : 'bech32';
-        const savedEndpoint = await getItem(endpointKey(selectedNetwork, savedProvider));
         const hasWallet = await hasStoredWalletMnemonic();
-
         if (!active) return;
-        setNetwork(selectedNetwork);
-        setProvider(savedProvider);
         setOutputType(selectedOutputType);
-        setEndpoint(savedEndpoint || '');
-        setApiToken('');
-
         if (!hasWallet) {
           setMode('welcome');
           return;
         }
-
         const setupComplete = await hasCompletedWalletSetup();
         if (!setupComplete) {
           setPhrase(await getStoredWalletMnemonic());
@@ -229,13 +170,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
           setMode('backup');
           return;
         }
-
-        const firstAddress = await deriveStoredWalletAddress(
-          selectedNetwork,
-          selectedOutputType,
-          false,
-          0,
-        );
+        const firstAddress = await deriveStoredWalletAddress('mainnet', selectedOutputType, false, 0);
         if (!active) return;
         setAddress(firstAddress.address);
         setMode('wallet');
@@ -253,6 +188,25 @@ const AustraliaCashWalletScreen: React.FC = () => {
       backendRef.current = null;
     };
   }, []);
+
+  // Connect to the AustraliaCash ElectrumX TLS endpoint automatically.
+  // Retry in the background until the verified mainnet backend is available.
+  useEffect(() => {
+    if (mode !== 'wallet' || backend) return;
+    let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = async () => {
+      await connectBackend();
+      if (active && !backendRef.current) {
+        retryTimer = setTimeout(attempt, 15000);
+      }
+    };
+    attempt().catch(() => undefined);
+    return () => {
+      active = false;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [mode, backend, connectBackend]);
 
   const beginCreate = async () => {
     setBusy(true);
@@ -301,36 +255,6 @@ const AustraliaCashWalletScreen: React.FC = () => {
     }
   };
 
-  const changeNetwork = async (nextNetwork: NetworkName) => {
-    backendRef.current?.close?.();
-    backendRef.current = null;
-    setBackend(null);
-    setWalletService(null);
-    setTipHeight(null);
-    setServerVersion('');
-    setBalance({confirmed: 0, unconfirmed: 0});
-    setHistory([]);
-    setNetwork(nextNetwork);
-    setStatus('No blockchain backend connected');
-    await setItem(NETWORK_KEY, nextNetwork);
-    const savedProviderValue = await getItem(providerKey(nextNetwork));
-    const savedProvider: ProviderName = savedProviderValue === 'core-api' ? 'core-api' : 'electrum';
-    setProvider(savedProvider);
-    setApiToken('');
-    const savedEndpoint = await getItem(endpointKey(nextNetwork, savedProvider));
-    setEndpoint(savedEndpoint || '');
-    if (mode === 'wallet') {
-      const savedOutputTypeValue = await getItem(outputTypeKey(nextNetwork));
-      const nextOutputType: AustraliaCashOutputType =
-        savedOutputTypeValue === 'legacy' || savedOutputTypeValue === 'p2sh-segwit' || savedOutputTypeValue === 'bech32m'
-          ? savedOutputTypeValue
-          : 'bech32';
-      setOutputType(nextOutputType);
-      const firstAddress = await deriveStoredWalletAddress(nextNetwork, nextOutputType, false, 0);
-      setAddress(firstAddress.address);
-    }
-  };
-
   const changeOutputType = async (nextOutputType: AustraliaCashOutputType) => {
     setOutputType(nextOutputType);
     await setItem(outputTypeKey(network), nextOutputType);
@@ -353,20 +277,6 @@ const AustraliaCashWalletScreen: React.FC = () => {
     } finally {
       setBusy(false);
     }
-  };
-
-  const changeProvider = async (nextProvider: ProviderName) => {
-    backendRef.current?.close?.();
-    backendRef.current = null;
-    setBackend(null);
-    setWalletService(null);
-    setProvider(nextProvider);
-    setApiToken('');
-    setServerVersion('');
-    setTipHeight(null);
-    setStatus('No blockchain backend connected');
-    const savedEndpoint = await getItem(endpointKey(network, nextProvider));
-    setEndpoint(savedEndpoint || '');
   };
 
   const newReceiveAddress = async () => {
@@ -573,35 +483,10 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
         <>
           <View style={styles.panel}>
             <View style={styles.row}>
-              <Text style={styles.heading}>Wallet</Text>
-              <View style={styles.networkPill}><Text style={styles.networkText}>{network.toUpperCase()}</Text></View>
+              <Text style={styles.heading}>AustraliaCash</Text>
+              <View style={styles.networkPill}><Text style={styles.networkText}>MAINNET</Text></View>
             </View>
-            <View style={styles.networkButtons}>
-              {(['mainnet', 'testnet'] as NetworkName[]).map(item => (
-                <TouchableOpacity
-                  key={item}
-                  onPress={() => changeNetwork(item)}
-                  style={[styles.networkButton, network === item && styles.networkButtonSelected]}>
-                  <Text style={styles.networkButtonText}>{item}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <Text style={styles.label}>Address type</Text>
-            <View style={styles.networkButtons}>
-              {([
-                ['legacy', 'Legacy'],
-                ['p2sh-segwit', 'Wrapped'],
-                ['bech32', 'SegWit'],
-                ['bech32m', 'Taproot'],
-              ] as [AustraliaCashOutputType, string][]).map(([value, label]) => (
-                <TouchableOpacity
-                  key={value}
-                  onPress={() => changeOutputType(value)}
-                  style={[styles.networkButton, outputType === value && styles.networkButtonSelected]}>
-                  <Text style={styles.networkButtonText}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <Text style={styles.muted}>Your self-custody AUS wallet</Text>
             <Text style={styles.label}>Receive address</Text>
             {address ? (
               <View style={styles.qrWrap}>
@@ -614,47 +499,8 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
               {renderButton('New address', newReceiveAddress, !walletService)}
             </View>
             <Text style={styles.label}>Balance</Text>
-            <Text style={styles.balance}>{walletService ? `${formatAUS(balance.confirmed + balance.unconfirmed)} AUS` : '— AUS'}</Text>
-            <Text style={styles.muted}>{walletService ? `Confirmed: ${formatAUS(balance.confirmed)} · Unconfirmed: ${formatAUS(balance.unconfirmed)}` : 'Connect a verified backend to retrieve your balance.'}</Text>
-          </View>
-
-          <View style={styles.panel}>
-            <Text style={styles.heading}>Blockchain connection</Text>
-            <Text style={styles.body}>Connect directly to an AUS Electrum TCP/TLS listener, or use an authenticated HTTPS Core API gateway. Core RPC credentials must never be entered here.</Text>
-            <View style={styles.networkButtons}>
-              {(['electrum', 'core-api'] as ProviderName[]).map(item => (
-                <TouchableOpacity
-                  key={item}
-                  onPress={() => changeProvider(item)}
-                  style={[styles.networkButton, provider === item && styles.networkButtonSelected]}>
-                  <Text style={styles.networkButtonText}>{item === 'electrum' ? 'Electrum TCP/TLS' : 'Core API'}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <TextInput
-              value={endpoint}
-              onChangeText={setEndpoint}
-              placeholder={provider === 'electrum' ? '207.148.87.64:50002' : 'https://api.your-domain'}
-              placeholderTextColor="#7f8792"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              style={styles.input}
-            />
-            {provider === 'core-api' ? (
-              <TextInput
-                value={apiToken}
-                onChangeText={setApiToken}
-                placeholder="Short-lived API bearer token"
-                placeholderTextColor="#7f8792"
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
-                style={styles.input}
-              />
-            ) : null}
-            {renderButton(walletService ? 'Reconnect backend' : 'Connect backend', () => connectBackend(endpoint, network, provider, outputType, apiToken), provider === 'core-api' && !apiToken.trim())}
-            <Text style={styles.muted}>{status}{tipHeight !== null ? ` · Height ${tipHeight}` : ''}{serverVersion ? ` · ${serverVersion}` : ''}</Text>
+            <Text style={styles.balance}>{walletService ? `${formatAUS(balance.confirmed + balance.unconfirmed)} AUS` : 'Connecting…'}</Text>
+            <Text style={styles.muted}>{walletService ? `Confirmed: ${formatAUS(balance.confirmed)} · Pending: ${formatAUS(balance.unconfirmed)}` : 'Connecting securely to the AustraliaCash network…'}</Text>
           </View>
 
           <View style={styles.panel}>
