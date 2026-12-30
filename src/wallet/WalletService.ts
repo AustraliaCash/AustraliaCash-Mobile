@@ -252,6 +252,7 @@ export class AustraliaCashWalletService {
         const history = histories[position];
         if (history.length === 0) {
           gap++;
+          if (gap >= this.gapLimit && item.index >= allocatedIndex) break;
           continue;
         }
         gap = 0;
