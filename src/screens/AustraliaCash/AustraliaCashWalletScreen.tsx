@@ -33,6 +33,9 @@ import {getItem, setItem} from '../../utils/keychain';
 type NetworkName = 'mainnet';
 type ScreenMode = 'loading' | 'welcome' | 'backup' | 'restore' | 'wallet';
 
+const DEFAULT_ELECTRUM_HOST = '207.148.87.64';
+const DEFAULT_ELECTRUM_PORT = 50002;
+const electrumServerKey = 'AUS_MAINNET_ELECTRUM_SERVER';
 const outputTypeKey = (network: NetworkName) => `AUS_${network}_OUTPUT_TYPE`;
 const walletCacheKey = (network: NetworkName, outputType: AustraliaCashOutputType) =>
   `AUS_${network}_${outputType}_WALLET_CACHE_V1`;
@@ -82,6 +85,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'home' | 'activity' | 'settings' | 'send' | 'receive'>('home');
   const [network] = useState<NetworkName>('mainnet');
   const [outputType, setOutputType] = useState<AustraliaCashOutputType>('bech32');
+  const [serverHost, setServerHost] = useState(DEFAULT_ELECTRUM_HOST);
+  const [serverPort, setServerPort] = useState(String(DEFAULT_ELECTRUM_PORT));
   const [phrase, setPhrase] = useState('');
   const [bip39Passphrase, setBip39Passphrase] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
@@ -121,7 +126,8 @@ const AustraliaCashWalletScreen: React.FC = () => {
     setError('');
     let nextBackend: WalletBackend | null = null;
     try {
-      const electrum = new ElectrumTcpBackend('207.148.87.64', 50002, 'mainnet');
+      const parsedPort = Number(serverPort.trim());
+      const electrum = new ElectrumTcpBackend(serverHost.trim(), parsedPort, 'mainnet');
       nextBackend = electrum;
       await electrum.connect();
       // Electrum requires client identification before any blockchain RPC.
@@ -144,7 +150,7 @@ const AustraliaCashWalletScreen: React.FC = () => {
     } finally {
       setBusy(false);
     }
-  }, [outputType, loadSummary]);
+  }, [outputType, loadSummary, serverHost, serverPort]);
 
   const refreshWallet = useCallback(async () => {
     if (!walletService || !backend) return;
@@ -180,6 +186,22 @@ const AustraliaCashWalletScreen: React.FC = () => {
           savedOutputTypeValue === 'legacy' || savedOutputTypeValue === 'p2sh-segwit' || savedOutputTypeValue === 'bech32m'
             ? savedOutputTypeValue
             : 'bech32';
+        const savedServerValue = await getItem(electrumServerKey);
+        if (savedServerValue) {
+          try {
+            const savedServer: unknown = JSON.parse(savedServerValue);
+            if (
+              savedServer && typeof savedServer === 'object' &&
+              typeof (savedServer as {host?: unknown}).host === 'string' &&
+              typeof (savedServer as {port?: unknown}).port === 'number'
+            ) {
+              setServerHost((savedServer as {host: string}).host);
+              setServerPort(String((savedServer as {port: number}).port));
+            }
+          } catch {
+            // Ignore invalid saved server settings and use the AustraliaCash default.
+          }
+        }
         const hasWallet = await hasStoredWalletMnemonic();
         if (!active) return;
         setOutputType(selectedOutputType);
@@ -326,6 +348,59 @@ const AustraliaCashWalletScreen: React.FC = () => {
       const service = new AustraliaCashWalletService(backend, network, nextOutputType);
       await loadSummary(service);
       setWalletService(service);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveElectrumServer = async () => {
+    const host = serverHost.trim();
+    const port = Number(serverPort.trim());
+    if (!host || /[/:\\s]/.test(host)) {
+      setError('Enter a hostname or IP address without https:// or other URL details.');
+      return;
+    }
+    if (!/^\\d+$/.test(serverPort.trim()) || !Number.isSafeInteger(port) || port < 1 || port > 65535) {
+      setError('Enter a valid TLS port between 1 and 65535.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      backendRef.current?.close?.();
+      backendRef.current = null;
+      setBackend(null);
+      setWalletService(null);
+      await setItem(electrumServerKey, JSON.stringify({host, port}));
+      setServerHost(host);
+      setServerPort(String(port));
+      setTipHeight(null);
+      setActiveTab('home');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetElectrumServer = async () => {
+    setServerHost(DEFAULT_ELECTRUM_HOST);
+    setServerPort(String(DEFAULT_ELECTRUM_PORT));
+    setBusy(true);
+    setError('');
+    try {
+      backendRef.current?.close?.();
+      backendRef.current = null;
+      setBackend(null);
+      setWalletService(null);
+      await setItem(electrumServerKey, JSON.stringify({
+        host: DEFAULT_ELECTRUM_HOST,
+        port: DEFAULT_ELECTRUM_PORT,
+      }));
+      setTipHeight(null);
+      setActiveTab('home');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -729,14 +804,48 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
                 ))}
               </View>
               <View style={styles.settingsCard}>
+                <Text style={styles.settingsHeading}>Electrum server</Text>
+                <Text style={styles.settingsDescription}>Connect to the AustraliaCash default server or use your own ElectrumX-compatible mainnet server. TLS certificate validation and the AUS mainnet genesis check remain enabled.</Text>
+                <Text style={styles.formLabel}>SERVER HOSTNAME OR IP</Text>
+                <TextInput
+                  value={serverHost}
+                  onChangeText={setServerHost}
+                  placeholder="electrum.example.com"
+                  placeholderTextColor="#748092"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  style={styles.modernInput}
+                />
+                <Text style={styles.formLabel}>TLS PORT</Text>
+                <TextInput
+                  value={serverPort}
+                  onChangeText={setServerPort}
+                  placeholder="50002"
+                  placeholderTextColor="#748092"
+                  keyboardType="number-pad"
+                  style={styles.modernInput}
+                />
+                {renderButton('Save server and reconnect', saveElectrumServer)}
+                <TouchableOpacity onPress={resetElectrumServer} disabled={busy} style={styles.newAddressButton}>
+                  <Text style={styles.newAddressText}>Restore AustraliaCash default server</Text>
+                </TouchableOpacity>
+                <View style={styles.networkStatusRow}>
+                  <View style={styles.onlineDot} />
+                  <Text style={styles.settingTitle}>AustraliaCash Mainnet</Text>
+                  <Text style={styles.networkStatus}>{backend ? 'Connected' : 'Connecting'}</Text>
+                </View>
+                <Text style={styles.settingDescription}>Active endpoint: {serverHost}:{serverPort}</Text>
+                {tipHeight !== null ? <Text style={styles.settingDescription}>Block height: {tipHeight.toLocaleString()}</Text> : null}
+              </View>
+              <View style={styles.settingsCard}>
                 <Text style={styles.settingsHeading}>Network</Text>
                 <View style={styles.networkStatusRow}>
                   <View style={styles.onlineDot} />
                   <Text style={styles.settingTitle}>AustraliaCash Mainnet</Text>
                   <Text style={styles.networkStatus}>{backend ? 'Connected' : 'Connecting'}</Text>
                 </View>
-                <Text style={styles.settingDescription}>Secure network connection is managed automatically.</Text>
-                {tipHeight !== null ? <Text style={styles.settingDescription}>Block height: {tipHeight.toLocaleString()}</Text> : null}
+                <Text style={styles.settingDescription}>The selected endpoint is checked against the AustraliaCash mainnet genesis block before wallet data is used.</Text>
               </View>
               <View style={styles.settingsCard}>
                 <Text style={styles.settingsHeading}>Wallet security</Text>
