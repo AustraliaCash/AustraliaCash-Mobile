@@ -839,15 +839,6 @@ ${isMainnet ? 'This will broadcast a real AUS transaction. It cannot be reversed
                 {tipHeight !== null ? <Text style={styles.settingDescription}>Block height: {tipHeight.toLocaleString()}</Text> : null}
               </View>
               <View style={styles.settingsCard}>
-                <Text style={styles.settingsHeading}>Network</Text>
-                <View style={styles.networkStatusRow}>
-                  <View style={styles.onlineDot} />
-                  <Text style={styles.settingTitle}>AustraliaCash Mainnet</Text>
-                  <Text style={styles.networkStatus}>{backend ? 'Connected' : 'Connecting'}</Text>
-                </View>
-                <Text style={styles.settingDescription}>The selected endpoint is checked against the AustraliaCash mainnet genesis block before wallet data is used.</Text>
-              </View>
-              <View style={styles.settingsCard}>
                 <Text style={styles.settingsHeading}>Wallet security</Text>
                 <Text style={styles.settingsDescription}>Keep your recovery phrase somewhere safe. Anyone with it can access your funds.</Text>
                 <TouchableOpacity onPress={deleteWallet} style={styles.deleteButton}>
