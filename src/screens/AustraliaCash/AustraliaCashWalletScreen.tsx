@@ -358,11 +358,11 @@ const AustraliaCashWalletScreen: React.FC = () => {
   const saveElectrumServer = async () => {
     const host = serverHost.trim();
     const port = Number(serverPort.trim());
-    if (!host || /[/:\\s]/.test(host)) {
+    if (!host || host.includes('/') || host.includes(':') || /\s/.test(host)) {
       setError('Enter a hostname or IP address without https:// or other URL details.');
       return;
     }
-    if (!/^\\d+$/.test(serverPort.trim()) || !Number.isSafeInteger(port) || port < 1 || port > 65535) {
+    if (!/^\d+$/.test(serverPort.trim()) || !Number.isSafeInteger(port) || port < 1 || port > 65535) {
       setError('Enter a valid TLS port between 1 and 65535.');
       return;
     }
