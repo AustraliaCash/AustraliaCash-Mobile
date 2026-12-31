@@ -124,6 +124,9 @@ const AustraliaCashWalletScreen: React.FC = () => {
       const electrum = new ElectrumTcpBackend('207.148.87.64', 50002, 'mainnet');
       nextBackend = electrum;
       await electrum.connect();
+      // Electrum requires client identification before any blockchain RPC.
+      // Keep this as the first request after the TLS socket is established.
+      await electrum.getServerVersion();
       const genesisHash = await electrum.getGenesisHash();
       if (genesisHash !== AUSTRALIACASH_GENESIS_HASH.mainnet) {
         throw new Error('The AustraliaCash server returned an unexpected blockchain identity');
